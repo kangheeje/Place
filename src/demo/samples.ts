@@ -7,10 +7,11 @@ type Sample = {
   longitude: number;
   takenAt: string;
   color: string;
+  textMemo?: string;
 };
 
 const SAMPLES: Sample[] = [
-  { label: '성수 카페거리', latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE, takenAt: '2026-03-02T02:10:00.000Z', color: '#2A2A2E' },
+  { label: '성수 카페거리', latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE, takenAt: '2026-03-02T02:10:00.000Z', color: '#2A2A2E', textMemo: '비 온 뒤 골목이 조용했다.' },
   { label: '성수 카페거리', latitude: DEFAULT_LATITUDE + 0.00012, longitude: DEFAULT_LONGITUDE + 0.00012, takenAt: '2026-03-02T02:28:00.000Z', color: '#3A2424' },
   { label: '서울숲', latitude: 37.5444, longitude: 127.0374, takenAt: '2026-03-18T05:40:00.000Z', color: '#24302A' },
   { label: '연남동', latitude: 37.5616, longitude: 126.9254, takenAt: '2026-04-09T08:15:00.000Z', color: '#2C2A33' },
@@ -37,5 +38,6 @@ export function sampleMemories(): IncomingPhoto[] {
     longitude: sample.longitude,
     takenAt: sample.takenAt,
     label: sample.label,
+    textMemo: sample.textMemo ?? null,
   }));
 }

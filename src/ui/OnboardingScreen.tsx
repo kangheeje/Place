@@ -7,6 +7,7 @@ import { chooseImageFiles, photosFromFiles, scanLibrary } from '../media/scanLib
 import { useAppState } from '../state/AppState';
 import { theme } from '../theme';
 import { playCue } from './cues';
+import { BlurReveal, Count } from './textMotion';
 
 type Phase = 'ask' | 'scanning' | 'result';
 
@@ -17,16 +18,14 @@ export function OnboardingScreen() {
   const [progress, setProgress] = useState({ scanned: 0, found: 0 });
   const [message, setMessage] = useState('');
   const [detail, setDetail] = useState('');
+  const [counts, setCounts] = useState<{ photos: number; places: number } | null>(null);
 
   const finishImport = async (photos: Parameters<typeof importPhotos>[0], intro: string) => {
     const result = await importPhotos(photos);
     if (result.addedPhotos > 0) void playCue('reveal');
     setMessage(intro);
-    setDetail(
-      result.addedPhotos > 0
-        ? `${result.addedPhotos}장을 ${result.addedPlaces}곳에 남겼습니다. 평가는 비워 두었고 핀은 만들지 않았습니다. 안개만 걷힙니다.`
-        : '새로 가져온 사진은 없습니다. 같은 사진은 다시 넣지 않습니다.',
-    );
+    setCounts(result.addedPhotos > 0 ? { photos: result.addedPhotos, places: result.addedPlaces } : null);
+    setDetail(result.addedPhotos > 0 ? '' : '새로 가져온 사진은 없습니다. 같은 사진은 다시 넣지 않습니다.');
     setPhase('result');
   };
 
@@ -35,18 +34,21 @@ export function OnboardingScreen() {
     setProgress({ scanned: 0, found: 0 });
     const result = await scanLibrary((scanned, found) => setProgress({ scanned, found }));
     if (result.unavailable === 'denied') {
+      setCounts(null);
       setMessage('사진 보관함을 열 수 없습니다');
       setDetail('권한을 허용하면 위치 정보가 있는 사진만 가져옵니다. 없어도 지도에서 바로 기록을 남길 수 있습니다.');
       setPhase('result');
       return;
     }
     if (result.unavailable === 'error') {
+      setCounts(null);
       setMessage('사진을 살펴보지 못했습니다');
       setDetail('보관함 스캔에 실패했습니다. 예시 기억으로 안개 지도를 먼저 볼 수 있습니다.');
       setPhase('result');
       return;
     }
     if (result.photos.length === 0) {
+      setCounts(null);
       setMessage('위치 정보가 있는 사진이 없습니다');
       setDetail('최근 사진에서 GPS가 있는 항목만 기억으로 남깁니다.');
       setPhase('result');
@@ -62,6 +64,7 @@ export function OnboardingScreen() {
     setPhase('scanning');
     const photos = await photosFromFiles(files);
     if (photos.length === 0) {
+      setCounts(null);
       setMessage('위치 정보가 없는 파일입니다');
       setDetail('EXIF에 GPS가 있는 사진만 가져옵니다.');
       setPhase('result');
@@ -83,7 +86,7 @@ export function OnboardingScreen() {
           <View style={styles.cleared} />
           <View style={styles.color} />
         </View>
-        <Text style={styles.title}>사진으로 안개 걷어내기</Text>
+        <BlurReveal style={styles.title}>사진으로 안개 걷어내기</BlurReveal>
         <Text style={styles.copy}>
           처음 한 번, 위치 정보가 있는 사진을 살펴볼까요. 그 자리는 방문한 곳이 되어 안개가 걷히고, 평가는 비워 둡니다. 핀은 인 또는 아웃을 고른 뒤에만 생깁니다.
         </Text>
@@ -100,7 +103,13 @@ export function OnboardingScreen() {
         {phase === 'result' ? (
           <View style={styles.status}>
             <Text style={styles.resultTitle}>{message}</Text>
-            <Text style={styles.statusText}>{detail}</Text>
+            {counts ? (
+              <Text style={styles.statusText}>
+                <Count value={counts.photos} />장을 <Count value={counts.places} />곳에 남겼습니다. 평가는 비워 두었고 핀은 만들지 않았습니다. 안개만 걷힙니다.
+              </Text>
+            ) : (
+              <Text style={styles.statusText}>{detail}</Text>
+            )}
           </View>
         ) : null}
 

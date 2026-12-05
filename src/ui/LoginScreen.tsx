@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mockUser, PROVIDERS, providerReady, redirectUri, signInWithProvider, type ProviderId } from '../auth/social';
 import { theme } from '../theme';
 import { useAppState } from '../state/AppState';
+import { BlurReveal, Typewriter } from './textMotion';
 
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -43,10 +44,10 @@ export function LoginScreen() {
           <View style={styles.mark}>
             <View style={styles.markCore} />
           </View>
-          <Text style={styles.word}>
+          <BlurReveal style={styles.word}>
             in<Text style={styles.wordAccent}>Place</Text>
-          </Text>
-          <Text style={styles.tag}>가본 곳은 회색으로,{'\n'}마음에 든 곳은 색으로.</Text>
+          </BlurReveal>
+          <Typewriter text={'가본 곳은 회색으로,\n마음에 든 곳은 색으로.'} style={styles.tag} />
         </View>
 
         <View style={styles.actions}>

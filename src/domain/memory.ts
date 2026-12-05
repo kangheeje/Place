@@ -8,6 +8,7 @@ export type IncomingPhoto = {
   longitude: number;
   takenAt: string;
   label?: string | null;
+  textMemo?: string | null;
 };
 
 export type RecordVisitInput = {
@@ -183,6 +184,7 @@ export function importGeotaggedPhotos(
       visitedAt: photo.takenAt,
       now: input.now,
       label: photo.label ?? null,
+      textMemo: photo.textMemo ?? null,
       photo: { uri: photo.uri, takenAt: photo.takenAt },
     });
   }

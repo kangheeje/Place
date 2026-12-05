@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Photo, Place, Visit } from '../domain/types';
 import { theme } from '../theme';
 import { formatCoord, formatWhen, ratingLabel, sourceLabel } from './format';
+import { BlurReveal, Count } from './textMotion';
 import { VoiceNote } from './VoiceNote';
 
 type Props = {
@@ -23,7 +24,7 @@ export function DetailSheet(props: Props) {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.kicker, props.place.rating === 'in' && styles.kickerIn]}>
-            {ratingLabel(props.place.rating)} · 방문 {props.visits.length}번
+            {ratingLabel(props.place.rating)} · 방문 <Count value={props.visits.length} />번
           </Text>
           <Text style={styles.title} numberOfLines={2}>{title}</Text>
         </View>
@@ -31,7 +32,7 @@ export function DetailSheet(props: Props) {
           <Text style={styles.close}>닫기</Text>
         </Pressable>
       </View>
-      {latestMemo ? <Text style={styles.leadMemo}>{latestMemo}</Text> : null}
+      {latestMemo ? <BlurReveal style={styles.leadMemo}>{latestMemo}</BlurReveal> : null}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {props.photos.length === 0 ? (
           <Text style={styles.empty}>사진 없는 장소입니다.</Text>
@@ -52,10 +53,10 @@ export function DetailSheet(props: Props) {
         <Text style={styles.section}>방문 기록</Text>
         {props.visits.map((visit) => (
           <View key={visit.id} style={styles.visit}>
-            <Text style={styles.visitMeta}>
+            <BlurReveal style={styles.visitMeta}>
               {formatWhen(visit.visitedAt)} · {visit.explicitRating ? ratingLabel(visit.explicitRating) : '평가 유지'} · {sourceLabel(visit.source)}
-            </Text>
-            {visit.textMemo ? <Text style={styles.memo}>{visit.textMemo}</Text> : null}
+            </BlurReveal>
+            {visit.textMemo ? <BlurReveal style={styles.memo}>{visit.textMemo}</BlurReveal> : null}
             {visit.voiceMemoUri ? (
               <VoiceNote uri={props.media[visit.id] || visit.voiceMemoUri} label="음성 메모 재생" />
             ) : null}
