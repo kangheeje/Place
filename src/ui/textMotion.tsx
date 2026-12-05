@@ -9,6 +9,7 @@ function reduceMotionNow(): boolean | null {
   return null;
 }
 
+// shortcut: native reduce-motion is async, so the first frame is the final text and then plays if motion is allowed.
 function useAllowMotion(): boolean {
   const [allow, setAllow] = useState(() => reduceMotionNow() === false);
   useEffect(() => {
