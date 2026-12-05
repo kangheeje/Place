@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { Rating } from '../domain/types';
-import { theme } from '../theme';
+import { pressed, theme } from '../theme';
 import { formatCoord } from './format';
 import { VoiceNote } from './VoiceNote';
 
@@ -65,7 +65,7 @@ export function SaveSheet(props: Props) {
       <View style={styles.handle} />
       <View style={styles.header}>
         <Text style={styles.title}>{props.title}</Text>
-        <Pressable accessibilityRole="button" onPress={props.onClose} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={props.onClose} hitSlop={8} style={({ pressed: down }) => pressed(down)}>
           <Text style={styles.close}>닫기</Text>
         </Pressable>
       </View>
@@ -76,7 +76,7 @@ export function SaveSheet(props: Props) {
       {props.photoUri ? (
         <Image source={{ uri: props.photoUri }} style={styles.photo} contentFit="cover" />
       ) : (
-        <Pressable accessibilityRole="button" onPress={props.onAddPhoto} style={styles.addPhoto}>
+        <Pressable accessibilityRole="button" onPress={props.onAddPhoto} style={({ pressed: down }) => [styles.addPhoto, pressed(down)]}>
           <Text style={styles.addPhotoLabel}>사진 추가</Text>
         </Pressable>
       )}
@@ -89,8 +89,14 @@ export function SaveSheet(props: Props) {
             <Pressable
               key={item.id}
               accessibilityRole="button"
+              accessibilityState={{ selected }}
               onPress={() => setRating(item.id)}
-              style={[styles.rating, selected && item.id === 'in' && styles.ratingIn, selected && item.id !== 'in' && styles.ratingOn]}
+              style={({ pressed: down }) => [
+                styles.rating,
+                selected && item.id === 'in' && styles.ratingIn,
+                selected && item.id !== 'in' && styles.ratingOn,
+                pressed(down),
+              ]}
             >
               <Text style={[styles.ratingText, selected && styles.ratingTextOn]}>{item.label}</Text>
             </Pressable>
@@ -110,7 +116,7 @@ export function SaveSheet(props: Props) {
       />
 
       <View style={styles.voiceRow}>
-        <Pressable accessibilityRole="button" onPress={() => void toggleRecord()} style={styles.record}>
+        <Pressable accessibilityRole="button" onPress={() => void toggleRecord()} style={({ pressed: down }) => [styles.record, pressed(down)]}>
           <Text style={styles.recordLabel}>{recorderState.isRecording ? '녹음 멈추기' : '음성 메모'}</Text>
         </Pressable>
         {voiceUri && !recorderState.isRecording ? <VoiceNote uri={voiceUri} label="들어보기" /> : null}
@@ -125,7 +131,7 @@ export function SaveSheet(props: Props) {
         accessibilityRole="button"
         disabled={props.busy || recorderState.isRecording}
         onPress={() => props.onSubmit({ rating, textMemo, voiceMemoUri: voiceUri })}
-        style={[styles.save, (props.busy || recorderState.isRecording) && styles.disabled]}
+        style={({ pressed: down }) => [styles.save, (props.busy || recorderState.isRecording) && styles.disabled, pressed(down)]}
       >
         {props.busy ? <ActivityIndicator color={theme.white} /> : <Text style={styles.saveLabel}>저장하기</Text>}
       </Pressable>
@@ -154,7 +160,14 @@ const styles = StyleSheet.create({
   close: { color: theme.textMuted, fontSize: 15 },
   coord: { color: theme.textDim, fontSize: 13 },
   note: { color: theme.textMuted, fontSize: 13, lineHeight: 19 },
-  photo: { width: '100%', height: 160, borderRadius: 16, backgroundColor: theme.bg },
+  photo: {
+    width: '100%',
+    height: 168,
+    borderRadius: 16,
+    backgroundColor: theme.bg,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
   addPhoto: {
     height: 52,
     borderRadius: 14,
@@ -168,7 +181,7 @@ const styles = StyleSheet.create({
   ratings: { flexDirection: 'row', gap: 8 },
   rating: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.line,
@@ -185,6 +198,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     color: theme.text,
+    fontSize: 16,
+    lineHeight: 22,
     backgroundColor: theme.bg,
     borderWidth: 1,
     borderColor: theme.line,
@@ -192,7 +207,7 @@ const styles = StyleSheet.create({
   },
   voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   record: {
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: theme.bgElevated,

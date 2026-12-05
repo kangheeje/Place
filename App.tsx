@@ -27,7 +27,11 @@ export default function App() {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'inPlace';
       const style = document.createElement('style');
-      style.textContent = 'html,body,#root{height:100%;background:#0E0E10;margin:0}';
+      style.textContent = [
+        'html,body,#root{height:100%;background:#0E0E10;margin:0}',
+        'button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px solid #E10600;outline-offset:2px}',
+        '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}',
+      ].join('');
       document.head.appendChild(style);
     }
   }, []);

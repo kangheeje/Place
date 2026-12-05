@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resolveMedia } from '../data/mediaStore';
 import { PLACE_TAP_RADIUS_M } from '../domain/constants';
@@ -11,7 +21,7 @@ import { FogMap } from '../map/FogMap';
 import { capturePhoto, pickLibraryPhoto, stampedPhoto } from '../media/capture';
 import { useUserLocation } from '../location/useUserLocation';
 import { useAppState } from '../state/AppState';
-import { theme } from '../theme';
+import { pressed, theme } from '../theme';
 import { confirmAction } from './confirm';
 import { DetailSheet } from './DetailSheet';
 import { sampleMemories } from '../demo/samples';
@@ -30,6 +40,27 @@ type SaveDraft = {
 };
 
 type Sheet = { kind: 'save'; draft: SaveDraft } | { kind: 'detail'; placeId: string } | { kind: 'settings' } | null;
+
+function SheetMotion({ children }: { children: ReactNode }) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  const shift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    let stop = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (stop || reduce) return;
+      opacity.setValue(0);
+      shift.setValue(12);
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
+        Animated.timing(shift, { toValue: 0, duration: 180, useNativeDriver: true }),
+      ]).start();
+    });
+    return () => {
+      stop = true;
+    };
+  }, [opacity, shift]);
+  return <Animated.View style={{ opacity, transform: [{ translateY: shift }] }}>{children}</Animated.View>;
+}
 
 const FILTERS: { id: PinFilter; label: string }[] = [
   { id: 'in', label: '인' },
@@ -239,13 +270,26 @@ export function MapScreen() {
           {FILTERS.map((filter) => {
             const selected = settings.pinFilter === filter.id;
             return (
-              <Pressable key={filter.id} accessibilityRole="button" onPress={() => void app.setFilter(filter.id)} style={styles.filter}>
-                <Text style={[styles.filterText, selected && styles.filterOn]}>{filter.label}</Text>
+              <Pressable
+                key={filter.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                hitSlop={6}
+                onPress={() => void app.setFilter(filter.id)}
+                style={({ pressed: down }) => [styles.filter, selected && styles.filterSelected, pressed(down)]}
+              >
+                <Text style={[styles.filterText, selected && styles.filterTextOn]}>{filter.label}</Text>
               </Pressable>
             );
           })}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="설정" onPress={() => setSheet({ kind: 'settings' })} style={styles.gear}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="설정"
+          hitSlop={6}
+          onPress={() => setSheet({ kind: 'settings' })}
+          style={({ pressed: down }) => [styles.gear, pressed(down)]}
+        >
           <Text style={styles.gearText}>설정</Text>
         </Pressable>
       </View>
@@ -253,7 +297,7 @@ export function MapScreen() {
       {!sheet ? <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]} pointerEvents="box-none">
         {model.visited.length === 0 ? (
           <View style={styles.hint}>
-            <Text style={styles.hintText}>사진이나 핀을 남기면 이 자리의 안개가 걷힙니다. 인만 색이 살아나고, 아웃은 검은 핀으로 회색에 남습니다.</Text>
+            <Text style={styles.hintText}>사진이나 핀을 남기면 이 자리의 안개가 걷힙니다.</Text>
           </View>
         ) : (
           <View style={styles.legend}>
@@ -271,25 +315,25 @@ export function MapScreen() {
               onPress={() => {
                 if (mapCenter) location.moveTo(mapCenter.latitude, mapCenter.longitude);
               }}
-              style={styles.chip}
+              style={({ pressed: down }) => [styles.chip, pressed(down)]}
             >
               <Text style={styles.chipText}>시뮬레이션 위치 · 지도 중심으로 이동</Text>
             </Pressable>
           ) : null}
           {fitPoints.length > 0 ? (
-            <Pressable accessibilityRole="button" onPress={() => mapActions.current?.showMemories()} style={styles.chip}>
+            <Pressable accessibilityRole="button" onPress={() => mapActions.current?.showMemories()} style={({ pressed: down }) => [styles.chip, pressed(down)]}>
               <Text style={styles.chipText}>기록 보기</Text>
             </Pressable>
           ) : null}
         </View>
         <View style={styles.dock}>
-          <Pressable accessibilityRole="button" accessibilityLabel="핀 남기기" onPress={onPin} style={styles.sideButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="핀 남기기" onPress={onPin} style={({ pressed: down }) => [styles.sideButton, pressed(down)]}>
             <Text style={styles.sideLabel}>핀</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="사진 찍기" onPress={() => void onCamera()} style={styles.camera}>
-            <View style={styles.cameraRing} />
+          <Pressable accessibilityRole="button" accessibilityLabel="사진 찍기" onPress={() => void onCamera()} style={({ pressed: down }) => [styles.camera, pressed(down)]}>
+            <View style={styles.shutter} />
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="내 위치로" onPress={() => mapActions.current?.recenter()} style={styles.sideButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="내 위치로" onPress={() => mapActions.current?.recenter()} style={({ pressed: down }) => [styles.sideButton, pressed(down)]}>
             <Text style={styles.sideLabel}>내 위치</Text>
           </Pressable>
         </View>
@@ -303,7 +347,8 @@ export function MapScreen() {
               if (sheet.kind !== 'save') setSheet(null);
             }}
           />
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
+            <SheetMotion>
             {sheet.kind === 'save' ? (
               <SaveSheet
                 title={sheet.draft.title}
@@ -347,6 +392,7 @@ export function MapScreen() {
                 onClose={() => setSheet(null)}
               />
             ) : null}
+            </SheetMotion>
           </KeyboardAvoidingView>
         </View>
       ) : null}
@@ -370,10 +416,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(14,14,16,0.88)',
+    backgroundColor: theme.chrome,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 44,
   },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red },
   wordText: { color: theme.text, fontWeight: '700', fontSize: 14 },
@@ -381,25 +427,28 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     justifyContent: 'center',
-    backgroundColor: 'rgba(14,14,16,0.88)',
+    backgroundColor: theme.chrome,
     borderRadius: 999,
     padding: 4,
   },
-  filter: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  filterText: { color: theme.textDim, fontSize: 13, fontWeight: '700' },
-  filterOn: { color: theme.red },
+  filter: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  filterSelected: { backgroundColor: theme.red },
+  filterText: { color: theme.textMuted, fontSize: 15, fontWeight: '700' },
+  filterTextOn: { color: theme.white },
   gear: {
-    backgroundColor: 'rgba(14,14,16,0.88)',
+    backgroundColor: theme.chrome,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   gearText: { color: theme.text, fontSize: 13, fontWeight: '600' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', gap: 10 },
   hint: {
     maxWidth: 460,
     marginHorizontal: 20,
-    backgroundColor: 'rgba(14,14,16,0.9)',
+    backgroundColor: theme.chrome,
     borderRadius: 16,
     padding: 14,
   },
@@ -408,27 +457,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(14,14,16,0.88)',
+    backgroundColor: theme.chrome,
     borderRadius: 999,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     maxWidth: '92%',
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
   legendRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red },
   legendBlack: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.black, borderWidth: 1, borderColor: theme.text },
-  legendText: { color: theme.textMuted, fontSize: 12 },
+  legendText: { color: theme.textMuted, fontSize: 13 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 16 },
   chip: {
-    backgroundColor: 'rgba(14,14,16,0.9)',
+    backgroundColor: theme.chrome,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: theme.line,
   },
-  chipText: { color: theme.text, fontSize: 12 },
+  chipText: { color: theme.text, fontSize: 14 },
   dock: {
     width: '100%',
     maxWidth: 420,
@@ -456,13 +506,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cameraRing: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+  shutter: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     borderWidth: 3,
     borderColor: theme.white,
   },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.45)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.72)' },
+  sheetWrap: { width: '100%', backgroundColor: theme.bgSheet },
 });
