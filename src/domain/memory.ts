@@ -1,23 +1,6 @@
-import {
-  GEOHASH_PRECISION,
-  IMPORT_MERGE_MS,
-  PLACE_MATCH_RADIUS_M,
-  TRACK_FILL_MAX_GAP_M,
-  TRACK_MIN_DISTANCE_M,
-} from './constants';
-import { createId, encodeGeohash, haversineMeters, isValidLatLng, pointsAlong } from './geo';
-import type {
-  IdFactory,
-  LatLng,
-  LocationMode,
-  MemoryState,
-  Photo,
-  Place,
-  Rating,
-  TrackPoint,
-  Visit,
-  VisitSource,
-} from './types';
+import { IMPORT_MERGE_MS, PLACE_MATCH_RADIUS_M, TRACK_FILL_MAX_GAP_M, TRACK_MIN_DISTANCE_M } from './constants';
+import { createId, haversineMeters, isValidLatLng, pointsAlong } from './geo';
+import type { LatLng, LocationMode, MemoryState, Photo, Place, Rating, TrackPoint, Visit, VisitSource } from './types';
 
 export type IncomingPhoto = {
   uri: string;
@@ -35,11 +18,10 @@ export type RecordVisitInput = {
   explicitRating: Rating | null;
   textMemo?: string | null;
   voiceMemoUri?: string | null;
-  photo?: { uri: string; takenAt: string; fromLibrary: boolean } | null;
+  photo?: { uri: string; takenAt: string } | null;
   visitedAt: string;
   now: string;
   label?: string | null;
-  idFactory?: IdFactory;
 };
 
 export function emptyMemory(): MemoryState {
@@ -93,7 +75,6 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
     throw new Error('잘못된 좌표입니다.');
   }
 
-  const id = input.idFactory ?? createId;
   if (input.photo && state.photos.some((photo) => photo.userId === input.userId && photo.uri === input.photo?.uri)) {
     return state;
   }
@@ -114,7 +95,7 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
     });
     if (recent) {
       const photo: Photo = {
-        id: id('photo'),
+        id: createId('photo'),
         placeId: existing.id,
         visitId: recent.id,
         userId: input.userId,
@@ -122,7 +103,6 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
         latitude: input.latitude,
         longitude: input.longitude,
         takenAt: input.photo.takenAt,
-        fromLibrary: input.photo.fromLibrary,
       };
       return { ...state, photos: [...state.photos, photo] };
     }
@@ -137,40 +117,34 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
         label: existing.label ?? input.label ?? null,
       }
     : {
-        id: id('place'),
+        id: createId('place'),
         userId: input.userId,
         latitude: input.latitude,
         longitude: input.longitude,
-        geohash: encodeGeohash(input.latitude, input.longitude, GEOHASH_PRECISION),
         rating,
-        storeId: null,
         label: input.label ?? null,
-        visibility: 'private',
         createdAt: input.now,
         updatedAt: input.now,
       };
 
   const visit: Visit = {
-    id: id('visit'),
+    id: createId('visit'),
     placeId: place.id,
     userId: input.userId,
     visitedAt: input.visitedAt,
     explicitRating: input.explicitRating,
-    ratingAfter: rating,
     source: input.source,
     latitude: input.latitude,
     longitude: input.longitude,
     textMemo: normalizeMemo(input.textMemo),
     voiceMemoUri: input.voiceMemoUri ?? null,
-    tripId: null,
-    visibility: 'private',
   };
 
   const photos = input.photo
     ? [
         ...state.photos,
         {
-          id: id('photo'),
+          id: createId('photo'),
           placeId: place.id,
           visitId: visit.id,
           userId: input.userId,
@@ -178,7 +152,6 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
           latitude: input.latitude,
           longitude: input.longitude,
           takenAt: input.photo.takenAt,
-          fromLibrary: input.photo.fromLibrary,
         } satisfies Photo,
       ]
     : state.photos;
@@ -193,7 +166,7 @@ export function recordVisit(state: MemoryState, input: RecordVisitInput): Memory
 
 export function importGeotaggedPhotos(
   state: MemoryState,
-  input: { userId: string; photos: IncomingPhoto[]; now: string; idFactory?: IdFactory },
+  input: { userId: string; photos: IncomingPhoto[]; now: string },
 ): { state: MemoryState; addedPhotos: number; addedPlaces: number } {
   const placesBefore = state.places.length;
   const photosBefore = state.photos.length;
@@ -210,8 +183,7 @@ export function importGeotaggedPhotos(
       visitedAt: photo.takenAt,
       now: input.now,
       label: photo.label ?? null,
-      photo: { uri: photo.uri, takenAt: photo.takenAt, fromLibrary: true },
-      idFactory: input.idFactory,
+      photo: { uri: photo.uri, takenAt: photo.takenAt },
     });
   }
   return {
@@ -236,9 +208,7 @@ export function recordTrackPoint(
     latitude: number;
     longitude: number;
     recordedAt: string;
-    accuracyM: number | null;
     mode: LocationMode;
-    idFactory?: IdFactory;
   },
 ): { state: MemoryState; recorded: boolean } {
   if (input.mode !== 'always') return { state, recorded: false };
@@ -247,14 +217,12 @@ export function recordTrackPoint(
   if (previous && haversineMeters(previous, input) < TRACK_MIN_DISTANCE_M) {
     return { state, recorded: false };
   }
-  const id = input.idFactory ?? createId;
   const point: TrackPoint = {
-    id: id('track'),
+    id: createId('track'),
     userId: input.userId,
     latitude: input.latitude,
     longitude: input.longitude,
     recordedAt: input.recordedAt,
-    accuracyM: input.accuracyM,
   };
   return { state: { ...state, trackPoints: [...state.trackPoints, point] }, recorded: true };
 }
@@ -271,7 +239,6 @@ export function recordTrackSegment(
     to: LatLng;
     mode: LocationMode;
     recordedAt: string;
-    idFactory?: IdFactory;
   },
 ): MemoryState {
   if (input.mode !== 'always') return state;
@@ -286,9 +253,7 @@ export function recordTrackSegment(
       latitude: point.latitude,
       longitude: point.longitude,
       recordedAt: input.recordedAt,
-      accuracyM: null,
       mode: 'always',
-      idFactory: input.idFactory,
     }).state;
   }
   return next;

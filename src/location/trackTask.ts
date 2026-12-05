@@ -20,7 +20,6 @@ async function ingest(locations: Location.LocationObject[]): Promise<void> {
       latitude: location.coords.latitude,
       longitude: location.coords.longitude,
       recordedAt: new Date(location.timestamp).toISOString(),
-      accuracyM: location.coords.accuracy ?? null,
       mode: 'always',
     });
     memory = result.state;

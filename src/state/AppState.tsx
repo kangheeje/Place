@@ -108,7 +108,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           explicitRating: input.rating,
           textMemo: input.textMemo,
           voiceMemoUri,
-          photo: photoUri ? { uri: photoUri, takenAt: now, fromLibrary: false } : null,
+          photo: photoUri ? { uri: photoUri, takenAt: now } : null,
           visitedAt: now,
           now,
         });

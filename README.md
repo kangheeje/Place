@@ -53,11 +53,9 @@ npm run typecheck
 | 네이버 | `EXPO_PUBLIC_NAVER_CLIENT_ID` (시크릿은 개발용) | 같음 |
 | Google | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` / `_IOS_` / `_ANDROID_` | 같음 |
 | Apple | `EXPO_PUBLIC_APPLE_SERVICE_ID` | 같음 |
-| 지도 | 없음. [OpenFreeMap](https://openfreemap.org/) Bright(색) + Positron(회색) | 바로 동작 |
+| 지도 | 없음. OpenStreetMap 타일. 같은 타일을 회색으로 깔고, 인 핀 약 100m 안에서만 색을 드러냄 | 바로 동작 |
 
 예시는 `.env.example` 입니다. 복사해 `.env`로 두고 앱을 다시 실행합니다. 각 콘솔에 등록할 리다이렉트 URI는 로그인 화면에서 키가 없을 때 눌러 확인할 수 있고, 앱 스킴은 `inplace://auth` 입니다.
-
-지도 스타일만 바꾸려면 `EXPO_PUBLIC_MAP_STYLE_COLOR`, `EXPO_PUBLIC_MAP_STYLE_GRAY`에 MapLibre 스타일 URL을 넣습니다.
 
 토큰 교환은 앱에서 PKCE로 시도합니다. 네이버 시크릿처럼 비밀 값이 필요한 공급자는 배포 시 서버에서 교환하는 편이 맞습니다. Apple은 이름·이메일을 받으려면 `form_post` 처리가 필요해서, 1단계는 코드 흐름만 연결해 두었습니다.
 

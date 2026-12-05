@@ -3,15 +3,11 @@ import { IN_COLOR_INNER_M, IN_COLOR_OUTER_M, VISITED_RADIUS_M } from './constant
 import { buildFogModel, colorStrengthAt, isRevealed } from './fog';
 import { destination, offsetMeters } from './geo';
 import { emptyMemory, importGeotaggedPhotos, recordTrackPoint, recordVisit } from './memory';
-import type { IdFactory, MemoryState } from './types';
+import type { MemoryState } from './types';
 
 const origin = { latitude: 37.5447, longitude: 127.0558 };
 const userId = 'user-a';
 
-function ids(): IdFactory {
-  let n = 0;
-  return (prefix) => `${prefix}_${++n}`;
-}
 
 function visit(state: MemoryState, rating: 'in' | 'out' | 'unrated', at = origin) {
   return recordVisit(state, {
@@ -22,7 +18,6 @@ function visit(state: MemoryState, rating: 'in' | 'out' | 'unrated', at = origin
     explicitRating: rating,
     visitedAt: '2026-05-01T00:00:00.000Z',
     now: '2026-05-01T00:00:00.000Z',
-    idFactory: ids(),
   });
 }
 
@@ -39,7 +34,6 @@ describe('안개 모델', () => {
     const imported = importGeotaggedPhotos(emptyMemory(), {
       userId,
       now: '2026-05-02T00:00:00.000Z',
-      idFactory: ids(),
       photos: [{ uri: 'lib://1', ...origin, takenAt: '2026-05-01T00:00:00.000Z' }],
     }).state;
     const model = buildFogModel(imported, userId, 'while_using', 'all');
@@ -76,7 +70,6 @@ describe('안개 모델', () => {
     expect(unrated.pins).toEqual([]);
     expect(isRevealed(origin, unrated)).toBe(true);
 
-    const idFactory = ids();
     const inn = recordVisit(emptyMemory(), {
       userId,
       ...origin,
@@ -84,7 +77,6 @@ describe('안개 모델', () => {
       explicitRating: 'in',
       visitedAt: '2026-05-01T00:00:00.000Z',
       now: '2026-05-01T00:00:00.000Z',
-      idFactory,
     });
     const out = recordVisit(inn, {
       userId,
@@ -93,7 +85,6 @@ describe('안개 모델', () => {
       explicitRating: 'out',
       visitedAt: '2026-06-01T00:00:00.000Z',
       now: '2026-06-01T00:00:00.000Z',
-      idFactory,
     });
     const model = buildFogModel(out, userId, 'while_using', 'all');
     expect(model.halos).toEqual([]);
@@ -102,7 +93,6 @@ describe('안개 모델', () => {
   });
 
   it('필터는 핀만 가리고 색과 안개는 그대로입니다', () => {
-    const idFactory = ids();
     const inn = recordVisit(emptyMemory(), {
       userId,
       ...origin,
@@ -110,7 +100,6 @@ describe('안개 모델', () => {
       explicitRating: 'in',
       visitedAt: '2026-05-01T00:00:00.000Z',
       now: '2026-05-01T00:00:00.000Z',
-      idFactory,
     });
     const other = offsetMeters(origin, 250, 0);
     const both = recordVisit(inn, {
@@ -120,7 +109,6 @@ describe('안개 모델', () => {
       explicitRating: 'out',
       visitedAt: '2026-05-02T00:00:00.000Z',
       now: '2026-05-02T00:00:00.000Z',
-      idFactory,
     });
     const all = buildFogModel(both, userId, 'while_using', 'all');
     const onlyIn = buildFogModel(both, userId, 'while_using', 'in');
@@ -137,9 +125,7 @@ describe('안개 모델', () => {
       userId,
       ...origin,
       recordedAt: '2026-05-01T00:00:00.000Z',
-      accuracyM: 30,
       mode: 'always',
-      idFactory: ids(),
     }).state;
     const always = buildFogModel(tracked, userId, 'always', 'all');
     const whileUsing = buildFogModel(tracked, userId, 'while_using', 'all');
@@ -158,7 +144,6 @@ describe('안개 모델', () => {
       explicitRating: 'in',
       visitedAt: '2026-05-01T00:00:00.000Z',
       now: '2026-05-01T00:00:00.000Z',
-      idFactory: ids(),
     });
     const model = buildFogModel(theirs, userId, 'always', 'all');
     expect(model.pins).toEqual([]);
@@ -166,7 +151,6 @@ describe('안개 모델', () => {
   });
 
   it('겹친 인 핀은 더 강한 색을 택합니다', () => {
-    const idFactory = ids();
     const first = recordVisit(emptyMemory(), {
       userId,
       ...origin,
@@ -174,7 +158,6 @@ describe('안개 모델', () => {
       explicitRating: 'in',
       visitedAt: '2026-05-01T00:00:00.000Z',
       now: '2026-05-01T00:00:00.000Z',
-      idFactory,
     });
     const secondAt = offsetMeters(origin, 80, 0);
     const second = recordVisit(first, {
@@ -184,7 +167,6 @@ describe('안개 모델', () => {
       explicitRating: 'in',
       visitedAt: '2026-05-03T00:00:00.000Z',
       now: '2026-05-03T00:00:00.000Z',
-      idFactory,
     });
     const model = buildFogModel(second, userId, 'while_using', 'all');
     expect(colorStrengthAt(secondAt, model)).toBe(1);

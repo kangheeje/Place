@@ -1,20 +1,16 @@
 import { FOG_EDGE_M } from '../domain/constants';
 
-const COLOR_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_COLOR || 'https://tiles.openfreemap.org/styles/bright';
-const GRAY_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_GRAY || 'https://tiles.openfreemap.org/styles/positron';
-
 /**
  * One HTML document drives both Expo Web (iframe) and native (WebView).
- * Bright stays in color underneath. Positron is forced to grayscale and masked
- * to visited ground. A canvas paints the dark fog and punches soft holes.
- * In-pin halos erase the grayscale so the color map shows through.
+ * Both maps are the same OpenStreetMap tiles. The top copy is fully desaturated
+ * and masked to visited ground. An in pin erases that mask so the color tiles show.
+ * shortcut: public OSM tiles, switch to a keyed provider if traffic grows.
  */
 export function buildMapHtml(): string {
   const config = JSON.stringify({
-    colorStyle: COLOR_STYLE,
-    grayStyle: GRAY_STYLE,
     fogEdgeM: FOG_EDGE_M,
     fog: '#09090B',
+    tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   });
 
   return `<!DOCTYPE html>
@@ -30,7 +26,8 @@ export function buildMapHtml(): string {
     #gray-wrap {
       z-index: 1;
       pointer-events: none;
-      filter: grayscale(1) contrast(0.82) brightness(0.72);
+      -webkit-mask-mode: alpha;
+      mask-mode: alpha;
       -webkit-mask-image: linear-gradient(transparent, transparent);
       mask-image: linear-gradient(transparent, transparent);
       -webkit-mask-size: 100% 100%;
@@ -106,6 +103,28 @@ export function buildMapHtml(): string {
   <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
   <script>
     const CONFIG = ${config};
+    function rasterStyle(saturation) {
+      return {
+        version: 8,
+        sources: {
+          voyager: {
+            type: 'raster',
+            tiles: [CONFIG.tiles],
+            tileSize: 256,
+            attribution: '© OpenStreetMap',
+          },
+        },
+        layers: [{
+          id: 'voyager',
+          type: 'raster',
+          source: 'voyager',
+          paint: {
+            'raster-saturation': saturation,
+            'raster-contrast': saturation < 0 ? -0.05 : 0.08,
+          },
+        }],
+      };
+    }
     const state = { visited: [], halos: [], pins: [], user: null };
     const pinNodes = new Map();
     let colorMap = null;
@@ -351,7 +370,7 @@ export function buildMapHtml(): string {
       }
       colorMap = new maplibregl.Map({
         container: 'map-color',
-        style: CONFIG.colorStyle,
+        style: rasterStyle(0.15),
         center: [127.0558, 37.5447],
         zoom: 16.6,
         fadeDuration: 0,
@@ -361,7 +380,7 @@ export function buildMapHtml(): string {
       });
       grayMap = new maplibregl.Map({
         container: 'map-gray',
-        style: CONFIG.grayStyle,
+        style: rasterStyle(-1),
         center: [127.0558, 37.5447],
         zoom: 16.6,
         fadeDuration: 0,
@@ -393,13 +412,7 @@ export function buildMapHtml(): string {
         requestPaint();
       };
       colorMap.on('load', mark);
-      grayMap.on('load', () => {
-        const layers = (grayMap.getStyle() && grayMap.getStyle().layers) || [];
-        for (const layer of layers) {
-          if (layer.type === 'symbol') grayMap.setLayoutProperty(layer.id, 'visibility', 'none');
-        }
-        mark();
-      });
+      grayMap.on('load', mark);
       window.addEventListener('resize', () => {
         colorMap.resize();
         grayMap.resize();

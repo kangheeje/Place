@@ -1,7 +1,6 @@
 import type { LatLng } from './types';
 
 const EARTH_RADIUS_M = 6_371_000;
-const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
 
 export function isValidLatLng(latitude: number, longitude: number): boolean {
   return (
@@ -71,47 +70,6 @@ export function pointsAlong(from: LatLng, to: LatLng, spacingM: number): LatLng[
   const last = points[points.length - 1];
   if (!last || haversineMeters(last, to) > 5) points.push(to);
   return points;
-}
-
-export function encodeGeohash(latitude: number, longitude: number, precision = 8): string {
-  let latMin = -90;
-  let latMax = 90;
-  let lngMin = -180;
-  let lngMax = 180;
-  let hash = '';
-  let bit = 0;
-  let value = 0;
-  let even = true;
-
-  while (hash.length < precision) {
-    if (even) {
-      const mid = (lngMin + lngMax) / 2;
-      if (longitude >= mid) {
-        value = (value << 1) + 1;
-        lngMin = mid;
-      } else {
-        value <<= 1;
-        lngMax = mid;
-      }
-    } else {
-      const mid = (latMin + latMax) / 2;
-      if (latitude >= mid) {
-        value = (value << 1) + 1;
-        latMin = mid;
-      } else {
-        value <<= 1;
-        latMax = mid;
-      }
-    }
-    even = !even;
-    bit += 1;
-    if (bit === 5) {
-      hash += BASE32[value];
-      bit = 0;
-      value = 0;
-    }
-  }
-  return hash;
 }
 
 export function createId(prefix: string): string {
