@@ -22,6 +22,7 @@ import { capturePhoto, pickLibraryPhoto, stampedPhoto } from '../media/capture';
 import { useUserLocation } from '../location/useUserLocation';
 import { useAppState } from '../state/AppState';
 import { pressed, theme } from '../theme';
+import { playCue } from './cues';
 import { confirmAction } from './confirm';
 import { DetailSheet } from './DetailSheet';
 import { sampleMemories } from '../demo/samples';
@@ -215,6 +216,14 @@ export function MapScreen() {
         voiceMemoUri: input.voiceMemoUri,
         photoUri: sheet.draft.photoUri,
       });
+      const cue = sheet.draft.photoUri
+        ? 'shutter'
+        : input.rating === 'in'
+          ? 'pinIn'
+          : input.rating === 'out'
+            ? 'pinOut'
+            : 'reveal';
+      void playCue(cue);
       setSheet(null);
     } catch {
       Alert.alert('저장', '기록을 저장하지 못했습니다.');
@@ -380,7 +389,11 @@ export function MapScreen() {
                 mode={settings.locationMode}
                 background={location.background}
                 onMode={(mode) => void app.setLocationMode(mode)}
-                onSamples={() => void app.importPhotos(sampleMemories())}
+                onSamples={() => {
+                  void app.importPhotos(sampleMemories()).then((result) => {
+                    if (result.addedPhotos > 0) void playCue('reveal');
+                  });
+                }}
                 onClear={() => {
                   void confirmAction('기록 지우기', '이 기기의 장소, 방문, 사진, 경로를 지웁니다. 서버에는 없습니다.', '지우기').then(
                     (ok) => {

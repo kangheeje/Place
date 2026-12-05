@@ -10,3 +10,5 @@ MIT texts are in each folder. Upstream skill bodies are the SKILL files; do not 
 | `taste-skill` | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Check the real screen in a browser. The skill itself is for marketing sites; its SKILL.md is vendored so the license travels with it, and its gate hook is not installed. |
 
 Locked look: dark and gray surfaces, red `#E10600` as the only accent, Korean UI, three-level fog map.
+
+[Lumina SFX](https://github.com/LuminaBench/lumina-sfx) allows rendered sounds inside an app. The cues in `assets/sfx` are original synthesis, not that catalog, so the catalog is not vendored. [unprompted](https://github.com/mocasus/unprompted) is a web direction checklist; the Tailwind exporters are unused. Its applicable checks are recorded against `DESIGN.md`.

@@ -6,6 +6,7 @@ import { LIBRARY_SCAN_LIMIT } from '../domain/constants';
 import { chooseImageFiles, photosFromFiles, scanLibrary } from '../media/scanLibrary';
 import { useAppState } from '../state/AppState';
 import { theme } from '../theme';
+import { playCue } from './cues';
 
 type Phase = 'ask' | 'scanning' | 'result';
 
@@ -19,6 +20,7 @@ export function OnboardingScreen() {
 
   const finishImport = async (photos: Parameters<typeof importPhotos>[0], intro: string) => {
     const result = await importPhotos(photos);
+    if (result.addedPhotos > 0) void playCue('reveal');
     setMessage(intro);
     setDetail(
       result.addedPhotos > 0
