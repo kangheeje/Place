@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ThemeTokens } from '../domain/themes';
 import type { Photo, Place, Visit } from '../domain/types';
-import { theme } from '../theme';
+import { useTheme } from './useTheme';
 import { formatCoord, formatWhen, ratingLabel, sourceLabel } from './format';
 import { BlurReveal, Count } from './textMotion';
 import { VoiceNote } from './VoiceNote';
@@ -16,6 +18,8 @@ type Props = {
 };
 
 export function DetailSheet(props: Props) {
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const title = props.place.label ?? formatCoord(props.place.latitude, props.place.longitude);
   const latestMemo = props.visits.find((visit) => visit.textMemo)?.textMemo ?? null;
   return (
@@ -70,7 +74,8 @@ export function DetailSheet(props: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   sheet: {
     maxHeight: '86%',
     backgroundColor: theme.bgSheet,
@@ -88,7 +93,7 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: theme.line, marginBottom: 8 },
   header: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, alignItems: 'flex-start' },
   kicker: { color: theme.textMuted, fontSize: 13, fontWeight: '700' },
-  kickerIn: { color: theme.red },
+  kickerIn: { color: theme.accent },
   title: { color: theme.text, fontSize: 20, fontWeight: '700', marginTop: 2 },
   close: { color: theme.textMuted, fontSize: 15, paddingTop: 2 },
   leadMemo: { color: theme.text, fontSize: 16, lineHeight: 23, paddingHorizontal: 20, paddingTop: 12 },
@@ -122,9 +127,10 @@ const styles = StyleSheet.create({
     marginTop: 8,
     minHeight: 52,
     borderRadius: 14,
-    backgroundColor: theme.red,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  revisitLabel: { color: theme.white, fontSize: 16, fontWeight: '700' },
-});
+  revisitLabel: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },
+  });
+}

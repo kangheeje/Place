@@ -8,6 +8,7 @@ type ChannelInput = {
   pins: MapPin[];
   user: MapPoint | null;
   fitPoints: MapPoint[];
+  accent: string;
 };
 
 export function useMapChannel(send: (message: MapStateMessage) => void, input: ChannelInput) {
@@ -25,6 +26,7 @@ export function useMapChannel(send: (message: MapStateMessage) => void, input: C
   const pins = input.pins;
   const user = input.user;
   const fitPoints = input.fitPoints;
+  const accent = input.accent;
   const ready = input.ready;
 
   useEffect(() => {
@@ -49,8 +51,9 @@ export function useMapChannel(send: (message: MapStateMessage) => void, input: C
       user,
       camera,
       fitPoints,
+      accent,
     });
-  }, [ready, visited, halos, pins, user, fitPoints, recenterToken, fitToken]);
+  }, [ready, visited, halos, pins, user, fitPoints, accent, recenterToken, fitToken]);
 
   return {
     onGesture() {

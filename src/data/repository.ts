@@ -1,11 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { emptyMemory } from '../domain/memory';
+import { DEFAULT_THEME_ID, themeIdFromUnknown, type ThemeId } from '../domain/themes';
 import type { MemoryState, Place, Photo, TrackPoint, User, UserSettings, Visit } from '../domain/types';
 
 const STORAGE_KEY = 'inplace.db.v1';
 
 type Database = {
   version: 1;
+  themeId: ThemeId;
   sessionUserId: string | null;
   users: User[];
   places: Place[];
@@ -18,6 +20,7 @@ type Database = {
 function emptyDatabase(): Database {
   return {
     version: 1,
+    themeId: DEFAULT_THEME_ID,
     sessionUserId: null,
     users: [],
     places: [],
@@ -41,7 +44,7 @@ type Listener = () => void;
 
 class Repository {
   private db: Database = emptyDatabase();
-  private loaded = false;
+  private ready = false;
   private chain: Promise<void> = Promise.resolve();
   private listeners = new Set<Listener>();
 
@@ -54,18 +57,29 @@ class Repository {
     for (const listener of this.listeners) listener();
   }
 
+  hydrate(raw: unknown): void {
+    const parsed = raw && typeof raw === 'object' ? (raw as Partial<Database>) : {};
+    this.db = { ...emptyDatabase(), ...parsed, version: 1, themeId: themeIdFromUnknown(parsed.themeId) };
+    this.ready = true;
+  }
+
   async init(): Promise<void> {
-    if (this.loaded) return;
+    if (this.ready) return;
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<Database>;
-        this.db = { ...emptyDatabase(), ...parsed, version: 1 };
-      }
+      this.hydrate(raw ? JSON.parse(raw) : null);
     } catch {
       this.db = emptyDatabase();
+      this.ready = true;
     }
-    this.loaded = true;
+  }
+
+  async setTheme(id: ThemeId): Promise<void> {
+    await this.init();
+    if (this.db.themeId === id) return;
+    this.db.themeId = id;
+    this.notify();
+    await this.persist();
   }
 
   private async persist(): Promise<void> {
@@ -73,6 +87,14 @@ class Repository {
     this.chain = this.chain.then(() => AsyncStorage.setItem(STORAGE_KEY, snapshot));
     await this.chain;
     this.notify();
+  }
+
+  get loaded(): boolean {
+    return this.ready;
+  }
+
+  get themeId(): ThemeId {
+    return this.db.themeId;
   }
 
   get sessionUserId(): string | null {
@@ -142,3 +164,12 @@ class Repository {
 }
 
 export const repository = new Repository();
+
+if (typeof localStorage !== 'undefined') {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    repository.hydrate(raw ? JSON.parse(raw) : null);
+  } catch {
+    // init() reads AsyncStorage if this snapshot cannot be parsed.
+  }
+}

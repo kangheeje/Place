@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { theme } from '../theme';
+import { useAppState } from '../state/AppState';
 import { MAP_HTML } from './mapHtml';
 import { parseMapEvent, type MapCircle, type MapHalo, type MapPin, type MapPoint, type MapStateMessage } from './protocol';
 import { useMapChannel } from './useMapChannel';
@@ -28,7 +28,8 @@ export function FogMap(props: FogMapProps) {
   const send = (message: MapStateMessage) => {
     frameRef.current?.contentWindow?.postMessage(message, '*');
   };
-  const channel = useMapChannel(send, { ...props, ready });
+  const accent = useAppState().theme.accent;
+  const channel = useMapChannel(send, { ...props, ready, accent });
   const channelRef = useRef(channel);
   channelRef.current = channel;
   props.channelRef?.(channel);
@@ -67,7 +68,7 @@ export function FogMap(props: FogMapProps) {
           ref={frameRef}
           title="inPlace 지도"
           src={frameUrl}
-          style={{ border: 'none', width: '100%', height: '100%', background: theme.fog }}
+          style={{ border: 'none', width: '100%', height: '100%', background: '#09090B' }}
         />
       ) : null}
       {!ready ? (
@@ -80,12 +81,12 @@ export function FogMap(props: FogMapProps) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: theme.fog },
+  fill: { flex: 1, backgroundColor: '#09090B' },
   boot: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 28,
   },
-  bootText: { color: theme.textMuted, fontSize: 13 },
+  bootText: { color: '#E4E4E7', fontSize: 13 },
 });

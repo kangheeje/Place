@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sampleMemories } from '../demo/samples';
 import { LIBRARY_SCAN_LIMIT } from '../domain/constants';
 import { chooseImageFiles, photosFromFiles, scanLibrary } from '../media/scanLibrary';
+import type { ThemeTokens } from '../domain/themes';
 import { useAppState } from '../state/AppState';
-import { theme } from '../theme';
+import { useTheme } from './useTheme';
 import { playCue } from './cues';
 import { BlurReveal, Count } from './textMotion';
 
@@ -14,6 +15,8 @@ type Phase = 'ask' | 'scanning' | 'result';
 export function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const { importPhotos, completeOnboarding } = useAppState();
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const [phase, setPhase] = useState<Phase>('ask');
   const [progress, setProgress] = useState({ scanned: 0, found: 0 });
   const [message, setMessage] = useState('');
@@ -84,7 +87,7 @@ export function OnboardingScreen() {
         <View style={styles.preview}>
           <View style={styles.fog} />
           <View style={styles.cleared} />
-          <View style={styles.color} />
+          <View style={[styles.color, { backgroundColor: theme.accent }]} />
         </View>
         <BlurReveal style={styles.title}>사진으로 안개 걷어내기</BlurReveal>
         <Text style={styles.copy}>
@@ -93,7 +96,7 @@ export function OnboardingScreen() {
 
         {phase === 'scanning' ? (
           <View style={styles.status}>
-            <ActivityIndicator color={theme.red} />
+            <ActivityIndicator color={theme.accent} />
             <Text style={styles.statusText}>
               {progress.scanned > 0 ? `${progress.scanned}장을 살펴보는 중 · 위치 있는 사진 ${progress.found}장` : '사진을 살펴보는 중'}
             </Text>
@@ -145,7 +148,8 @@ export function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.bg, alignItems: 'center' },
   column: { width: '100%', maxWidth: 480, flex: 1, paddingHorizontal: 24, gap: 16 },
   preview: {
@@ -173,7 +177,6 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     left: 86,
     top: 56,
-    backgroundColor: '#C4493A',
   },
   title: { color: theme.text, fontSize: 28, fontWeight: '700', letterSpacing: -0.4 },
   copy: { color: theme.textMuted, fontSize: 15, lineHeight: 23 },
@@ -184,12 +187,12 @@ const styles = StyleSheet.create({
   primary: {
     minHeight: 52,
     borderRadius: 14,
-    backgroundColor: theme.red,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primaryLabel: { color: theme.white, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  primaryLabel: { color: theme.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   secondary: {
     minHeight: 48,
     borderRadius: 14,
@@ -202,4 +205,5 @@ const styles = StyleSheet.create({
   secondaryLabel: { color: theme.text, fontSize: 15, fontWeight: '600' },
   ghost: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   ghostLabel: { color: theme.textDim, fontSize: 15 },
-});
+  });
+}

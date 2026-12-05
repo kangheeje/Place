@@ -74,16 +74,17 @@ export function buildMapHtml(): string {
       border-radius: 50% 50% 50% 0;
       transform: rotate(-45deg);
     }
-    .pin-in .head { background: #E10600; box-shadow: 0 0 0 2px #F4F4F5; }
-    .pin-out .head { background: #0A0A0A; box-shadow: 0 0 0 2px #F4F4F5; }
+    :root { --accent: #3F4A2C; }
+    .pin-in .head { background: var(--accent); box-shadow: 0 0 0 2px #F4F4F5; }
+    .pin-out .head { background: #1A1A1A; box-shadow: 0 0 0 2px #F4F4F5; }
     #puck {
       position: absolute;
       width: 16px;
       height: 16px;
       border-radius: 50%;
       background: #fff;
-      border: 3px solid #E10600;
-      box-shadow: 0 0 0 7px rgba(225, 6, 0, 0.18);
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 0 7px rgba(63, 74, 44, 0.22);
       transform: translate(-50%, -50%);
       pointer-events: none;
       display: none;
@@ -340,8 +341,20 @@ export function buildMapHtml(): string {
       }
     }
 
+    function paintAccent(hex) {
+      if (!hex || hex.charAt(0) !== '#') return;
+      document.documentElement.style.setProperty('--accent', hex);
+      const n = hex.slice(1);
+      const r = parseInt(n.slice(0, 2), 16);
+      const g = parseInt(n.slice(2, 4), 16);
+      const b = parseInt(n.slice(4, 6), 16);
+      const puck = document.getElementById('puck');
+      if (puck) puck.style.boxShadow = '0 0 0 7px rgba(' + r + ',' + g + ',' + b + ',0.22)';
+    }
+
     function apply(message) {
       if (!message || message.type !== 'state') return;
+      paintAccent(message.accent);
       state.visited = message.visited || [];
       state.halos = message.halos || [];
       state.pins = message.pins || [];

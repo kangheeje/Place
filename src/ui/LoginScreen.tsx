@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mockUser, PROVIDERS, providerReady, redirectUri, signInWithProvider, type ProviderId } from '../auth/social';
-import { theme } from '../theme';
+import type { ThemeTokens } from '../domain/themes';
 import { useAppState } from '../state/AppState';
+import { useTheme } from './useTheme';
 import { BlurReveal, Typewriter } from './textMotion';
 
 export function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { login } = useAppState();
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const [name, setName] = useState('나');
   const [busy, setBusy] = useState<ProviderId | 'mock' | null>(null);
 
@@ -62,7 +65,7 @@ export function LoginScreen() {
                 onPress={() => void startProvider(provider.id, provider.label)}
                 style={({ pressed }) => [styles.social, pressed && styles.pressed]}
               >
-                {loading ? <ActivityIndicator color={theme.white} /> : <Text style={styles.socialLabel}>{provider.label}</Text>}
+                {loading ? <ActivityIndicator color={theme.text} /> : <Text style={styles.socialLabel}>{provider.label}</Text>}
                 <Text style={[styles.socialHint, ready && styles.socialReady]}>{ready ? '연결됨' : '키 필요'}</Text>
               </Pressable>
             );
@@ -86,7 +89,7 @@ export function LoginScreen() {
             onPress={() => void startMock()}
             style={({ pressed }) => [styles.mock, pressed && styles.pressed]}
           >
-            {busy === 'mock' ? <ActivityIndicator color={theme.white} /> : <Text style={styles.mockLabel}>들어가기</Text>}
+            {busy === 'mock' ? <ActivityIndicator color={theme.onAccent} /> : <Text style={styles.mockLabel}>들어가기</Text>}
           </Pressable>
         </View>
       </View>
@@ -94,7 +97,8 @@ export function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.bg, alignItems: 'center' },
   column: { width: '100%', maxWidth: 460, flex: 1, paddingHorizontal: 24, justifyContent: 'space-between' },
   brand: { gap: 14, paddingTop: 24 },
@@ -108,9 +112,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markCore: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.red },
+  markCore: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent },
   word: { color: theme.text, fontSize: 40, fontWeight: '700', letterSpacing: -1 },
-  wordAccent: { color: theme.red },
+  wordAccent: { color: theme.accent },
   tag: { color: theme.textMuted, fontSize: 17, lineHeight: 25 },
   actions: { gap: 10 },
   social: {
@@ -126,7 +130,7 @@ const styles = StyleSheet.create({
   },
   socialLabel: { color: theme.text, fontSize: 16, fontWeight: '600' },
   socialHint: { color: theme.textDim, fontSize: 12 },
-  socialReady: { color: theme.red },
+  socialReady: { color: theme.accent },
   pressed: { opacity: 0.72 },
   dev: {
     gap: 10,
@@ -150,9 +154,10 @@ const styles = StyleSheet.create({
   mock: {
     minHeight: 48,
     borderRadius: 12,
-    backgroundColor: theme.red,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mockLabel: { color: theme.white, fontSize: 16, fontWeight: '700' },
-});
+  mockLabel: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },
+  });
+}

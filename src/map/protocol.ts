@@ -33,6 +33,7 @@ export type MapStateMessage = {
   user: MapPoint | null;
   camera: CameraCommand;
   fitPoints: MapPoint[];
+  accent: string;
 };
 
 export type MapEvent =

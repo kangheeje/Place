@@ -5,11 +5,13 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
+import type { ThemeTokens } from '../domain/themes';
 import type { Rating } from '../domain/types';
-import { pressed, theme } from '../theme';
+import { pressed } from '../theme';
+import { useTheme } from './useTheme';
 import { formatCoord } from './format';
 import { VoiceNote } from './VoiceNote';
 
@@ -34,6 +36,8 @@ type Props = {
 };
 
 export function SaveSheet(props: Props) {
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const [rating, setRating] = useState<Rating>(props.initialRating ?? 'unrated');
@@ -98,7 +102,7 @@ export function SaveSheet(props: Props) {
                 pressed(down),
               ]}
             >
-              <Text style={[styles.ratingText, selected && styles.ratingTextOn]}>{item.label}</Text>
+              <Text style={[styles.ratingText, selected && (item.id === 'in' ? styles.ratingTextOn : styles.ratingTextSelected)]}>{item.label}</Text>
             </Pressable>
           );
         })}
@@ -133,13 +137,14 @@ export function SaveSheet(props: Props) {
         onPress={() => props.onSubmit({ rating, textMemo, voiceMemoUri: voiceUri })}
         style={({ pressed: down }) => [styles.save, (props.busy || recorderState.isRecording) && styles.disabled, pressed(down)]}
       >
-        {props.busy ? <ActivityIndicator color={theme.white} /> : <Text style={styles.saveLabel}>저장하기</Text>}
+        {props.busy ? <ActivityIndicator color={theme.onAccent} /> : <Text style={styles.saveLabel}>저장하기</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   sheet: {
     backgroundColor: theme.bgSheet,
     borderTopLeftRadius: 24,
@@ -189,10 +194,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: theme.bg,
   },
-  ratingIn: { backgroundColor: theme.red, borderColor: theme.red },
+  ratingIn: { backgroundColor: theme.accent, borderColor: theme.accent },
   ratingOn: { borderColor: theme.text, backgroundColor: theme.bgElevated },
   ratingText: { color: theme.textMuted, fontSize: 15, fontWeight: '700' },
-  ratingTextOn: { color: theme.white },
+  ratingTextOn: { color: theme.onAccent },
+  ratingTextSelected: { color: theme.text },
   input: {
     minHeight: 78,
     borderRadius: 14,
@@ -222,10 +228,11 @@ const styles = StyleSheet.create({
     marginTop: 6,
     minHeight: 52,
     borderRadius: 14,
-    backgroundColor: theme.red,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  saveLabel: { color: theme.white, fontSize: 16, fontWeight: '700' },
+  saveLabel: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.55 },
-});
+  });
+}

@@ -1,8 +1,12 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { theme } from '../theme';
+import type { ThemeTokens } from '../domain/themes';
+import { useTheme } from './useTheme';
 
 export function VoiceNote({ uri, label }: { uri: string; label: string }) {
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
   return (
@@ -14,17 +18,14 @@ export function VoiceNote({ uri, label }: { uri: string; label: string }) {
       }}
       style={styles.button}
     >
-      <ViewDot />
+      <Text style={styles.dot}>●</Text>
       <Text style={styles.label}>{status.playing ? '일시정지' : label}</Text>
     </Pressable>
   );
 }
 
-function ViewDot() {
-  return <Text style={styles.dot}>●</Text>;
-}
-
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -37,6 +38,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.line,
   },
-  dot: { color: theme.red, fontSize: 10 },
+  dot: { color: theme.accent, fontSize: 10 },
   label: { color: theme.text, fontSize: 14 },
-});
+  });
+}

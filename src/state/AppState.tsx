@@ -3,6 +3,7 @@ import { deleteMedia, persistMedia } from '../data/mediaStore';
 import { repository } from '../data/repository';
 import { createId } from '../domain/geo';
 import { emptyMemory, importGeotaggedPhotos, recordTrackSegment, recordVisit, type IncomingPhoto } from '../domain/memory';
+import { themeById, type ThemeId, type ThemeTokens } from '../domain/themes';
 import type { LocationMode, MemoryState, PinFilter, Rating, User, UserSettings, VisitSource } from '../domain/types';
 import type { LatLng } from '../domain/types';
 import { stopBackgroundTracking } from '../location/trackTask';
@@ -19,6 +20,7 @@ type SaveInput = {
 
 type AppStateValue = {
   ready: boolean;
+  theme: ThemeTokens;
   user: User | null;
   settings: UserSettings | null;
   memory: MemoryState;
@@ -30,21 +32,33 @@ type AppStateValue = {
   recordMovement: (from: LatLng, to: LatLng) => Promise<void>;
   setLocationMode: (mode: LocationMode) => Promise<void>;
   setFilter: (filter: PinFilter) => Promise<void>;
+  setTheme: (id: ThemeId) => Promise<void>;
   clearMemory: () => Promise<void>;
 };
 
 const AppStateContext = createContext<AppStateValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [settings, setSettings] = useState<UserSettings | null>(null);
-  const [memory, setMemory] = useState<MemoryState>(emptyMemory());
+  const [ready, setReady] = useState(repository.loaded);
+  const [themeId, setThemeId] = useState(repository.themeId);
+  const [user, setUser] = useState<User | null>(() => {
+    const id = repository.sessionUserId;
+    return id ? repository.userById(id) : null;
+  });
+  const [settings, setSettings] = useState<UserSettings | null>(() => {
+    const id = repository.sessionUserId;
+    return id ? repository.settingsFor(id) : null;
+  });
+  const [memory, setMemory] = useState<MemoryState>(() => {
+    const id = repository.sessionUserId;
+    return id ? repository.memoryFor(id) : emptyMemory();
+  });
 
   useEffect(() => {
     let alive = true;
     const apply = () => {
       if (!alive) return;
+      setThemeId(repository.themeId);
       const id = repository.sessionUserId;
       setUser(id ? repository.userById(id) : null);
       setSettings(id ? repository.settingsFor(id) : null);
@@ -62,6 +76,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppStateValue>(() => {
     return {
       ready,
+      theme: themeById(themeId),
       user,
       settings,
       memory,
@@ -134,6 +149,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         if (!id) return;
         await repository.updateSettings({ ...repository.settingsFor(id), locationMode: mode });
       },
+      async setTheme(id) {
+        await repository.setTheme(id);
+      },
       async setFilter(filter) {
         const id = repository.sessionUserId;
         if (!id) return;
@@ -151,7 +169,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         for (const uri of uris) await deleteMedia(uri);
       },
     };
-  }, [ready, user, settings, memory]);
+  }, [ready, themeId, user, settings, memory]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

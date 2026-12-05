@@ -21,7 +21,9 @@ import { FogMap } from '../map/FogMap';
 import { capturePhoto, pickLibraryPhoto, stampedPhoto } from '../media/capture';
 import { useUserLocation } from '../location/useUserLocation';
 import { useAppState } from '../state/AppState';
-import { pressed, theme } from '../theme';
+import type { ThemeTokens } from '../domain/themes';
+import { pressed } from '../theme';
+import { useTheme } from './useTheme';
 import { playCue } from './cues';
 import { confirmAction } from './confirm';
 import { DetailSheet } from './DetailSheet';
@@ -72,6 +74,8 @@ const FILTERS: { id: PinFilter; label: string }[] = [
 export function MapScreen() {
   const insets = useSafeAreaInsets();
   const app = useAppState();
+  const theme = useTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const user = app.user!;
   const settings = app.settings!;
   const location = useUserLocation(settings.locationMode, (from, to) => {
@@ -238,7 +242,7 @@ export function MapScreen() {
     let uri = captured.status === 'photo' ? captured.uri : null;
     let stamped = false;
     if (!uri && captured.status === 'unavailable' && Platform.OS === 'web') {
-      uri = stampedPhoto(sheet.draft.latitude, sheet.draft.longitude);
+      uri = stampedPhoto(sheet.draft.latitude, sheet.draft.longitude, theme.accent);
       stamped = true;
     }
     if (!uri && captured.status === 'unavailable') uri = await pickLibraryPhoto();
@@ -387,6 +391,8 @@ export function MapScreen() {
                 user={user}
                 mode={settings.locationMode}
                 background={location.background}
+                themeId={theme.id}
+                onTheme={(id) => void app.setTheme(id)}
                 onMode={(mode) => void app.setLocationMode(mode)}
                 onSamples={() => {
                   void app.importPhotos(sampleMemories()).then((result) => {
@@ -412,7 +418,8 @@ export function MapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: ThemeTokens) {
+  return StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.fog },
   top: {
     position: 'absolute',
@@ -433,7 +440,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 44,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent },
   wordText: { color: theme.text, fontWeight: '700', fontSize: 14 },
   filters: {
     flex: 1,
@@ -444,9 +451,9 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   filter: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  filterSelected: { backgroundColor: theme.red },
+  filterSelected: { backgroundColor: theme.accent },
   filterText: { color: theme.textMuted, fontSize: 15, fontWeight: '700' },
-  filterTextOn: { color: theme.white },
+  filterTextOn: { color: theme.onAccent },
   gear: {
     backgroundColor: theme.chrome,
     borderRadius: 999,
@@ -477,8 +484,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
-  legendRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red },
-  legendBlack: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.black, borderWidth: 1, borderColor: theme.text },
+  legendRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.pinIn },
+  legendBlack: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.pinOut, borderWidth: 1, borderColor: theme.pinRing },
   legendText: { color: theme.textMuted, fontSize: 13 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 16 },
   chip: {
@@ -503,7 +510,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: 'rgba(20,20,22,0.94)',
+    backgroundColor: theme.chrome,
     borderWidth: 1,
     borderColor: theme.line,
     alignItems: 'center',
@@ -514,7 +521,7 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: theme.red,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -523,9 +530,10 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 3,
-    borderColor: theme.white,
+    borderColor: theme.onAccent,
   },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.72)' },
   sheetWrap: { width: '100%', backgroundColor: theme.bgSheet },
-});
+  });
+}

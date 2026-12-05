@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { WebView, type WebViewProps } from 'react-native-webview';
-import { theme } from '../theme';
+import { useAppState } from '../state/AppState';
 import { MAP_HTML } from './mapHtml';
 import { parseMapEvent, type MapCircle, type MapHalo, type MapPin, type MapPoint, type MapStateMessage } from './protocol';
 import { useMapChannel } from './useMapChannel';
@@ -25,7 +25,8 @@ export function FogMap(props: FogMapProps) {
   const send = (message: MapStateMessage) => {
     webRef.current?.injectJavaScript(`window.__fromHost(${JSON.stringify(message)}); true;`);
   };
-  const channel = useMapChannel(send, { ...props, ready });
+  const accent = useAppState().theme.accent;
+  const channel = useMapChannel(send, { ...props, ready, accent });
   props.channelRef?.(channel);
 
   return (
@@ -66,7 +67,7 @@ export function FogMap(props: FogMapProps) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: theme.fog },
+  fill: { flex: 1, backgroundColor: '#09090B' },
   boot: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -74,5 +75,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     backgroundColor: 'rgba(9,9,11,0.35)',
   },
-  bootText: { color: theme.textMuted, fontSize: 13 },
+  bootText: { color: '#E4E4E7', fontSize: 13 },
 });
