@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { persistMedia } from '../data/mediaStore';
+import { deleteMedia, persistMedia } from '../data/mediaStore';
 import { repository } from '../data/repository';
 import { createId } from '../domain/geo';
 import { emptyMemory, importGeotaggedPhotos, recordTrackSegment, recordVisit, type IncomingPhoto } from '../domain/memory';
@@ -142,7 +142,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       async clearMemory() {
         const id = repository.sessionUserId;
         if (!id) return;
+        const memory = repository.memoryFor(id);
+        const uris = [
+          ...memory.photos.map((photo) => photo.uri),
+          ...memory.visits.flatMap((visit) => (visit.voiceMemoUri ? [visit.voiceMemoUri] : [])),
+        ];
         await repository.clearUserMemory(id);
+        for (const uri of uris) await deleteMedia(uri);
       },
     };
   }, [ready, user, settings, memory]);

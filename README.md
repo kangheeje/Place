@@ -50,7 +50,7 @@ npm run typecheck
 | 용도 | 변수 | 없을 때 |
 | --- | --- | --- |
 | 카카오 | `EXPO_PUBLIC_KAKAO_REST_API_KEY` | 버튼은 안내만 보여 줍니다 |
-| 네이버 | `EXPO_PUBLIC_NAVER_CLIENT_ID` (시크릿은 개발용) | 같음 |
+| 네이버 | `EXPO_PUBLIC_NAVER_CLIENT_ID` | 같음. 시크릿은 앱에 넣지 않고 서버에서 교환 |
 | Google | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` / `_IOS_` / `_ANDROID_` | 같음 |
 | Apple | `EXPO_PUBLIC_APPLE_SERVICE_ID` | 같음 |
 | 지도 | 없음. OpenStreetMap 타일. 같은 타일을 회색으로 깔고, 인 핀 약 100m 안에서만 색을 드러냄 | 바로 동작 |

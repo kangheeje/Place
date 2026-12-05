@@ -314,7 +314,6 @@ export function MapScreen() {
             <Text style={styles.legendText}>인</Text>
             <View style={styles.legendBlack} />
             <Text style={styles.legendText}>아웃</Text>
-            <Text style={styles.legendText}>평가 안 함은 핀 없이 안개만 걷힙니다</Text>
           </View>
         )}
         <View style={styles.chips}>
@@ -326,7 +325,7 @@ export function MapScreen() {
               }}
               style={({ pressed: down }) => [styles.chip, pressed(down)]}
             >
-              <Text style={styles.chipText}>시뮬레이션 위치 · 지도 중심으로 이동</Text>
+              <Text style={styles.chipText}>이 화면으로 이동</Text>
             </Pressable>
           ) : null}
           {fitPoints.length > 0 ? (

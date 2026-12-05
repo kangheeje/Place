@@ -39,6 +39,10 @@ export function FogMap(props: FogMapProps) {
         domStorageEnabled
         androidLayerType="hardware"
         setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={(request) => {
+          const url = request.url;
+          return url.startsWith('about:blank') || url.startsWith('data:') || url.startsWith('https://inplace.local');
+        }}
         onMessage={(event) => {
           const message = parseMapEvent(event.nativeEvent.data);
           if (!message) return;

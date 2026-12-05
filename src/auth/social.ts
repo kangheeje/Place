@@ -81,7 +81,7 @@ function extraParams(provider: ProviderId): Record<string, string> {
 
 type Profile = { id: string; name: string; email: string | null };
 
-async function profileFromToken(provider: ProviderId, accessToken: string, idToken?: string): Promise<Profile> {
+async function profileFromToken(provider: ProviderId, accessToken: string): Promise<Profile | null> {
   try {
     if (provider === 'google') {
       const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
@@ -122,31 +122,9 @@ async function profileFromToken(provider: ProviderId, accessToken: string, idTok
       }
     }
   } catch {
-    // Fall through to a local profile so a successful token still opens the app.
+    return null;
   }
-
-  if (idToken) {
-    const payload = decodeJwt(idToken);
-    const sub = typeof payload.sub === 'string' ? payload.sub : '';
-    if (sub) {
-      const email = typeof payload.email === 'string' ? payload.email : null;
-      return { id: sub, name: email || 'Apple 사용자', email };
-    }
-  }
-
-  return { id: accessToken.slice(0, 24), name: provider, email: null };
-}
-
-function decodeJwt(token: string): Record<string, unknown> {
-  const part = token.split('.')[1];
-  if (!part) return {};
-  try {
-    const padded = part.replace(/-/g, '+').replace(/_/g, '/');
-    const json = globalThis.atob(padded);
-    return JSON.parse(json) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
+  return null;
 }
 
 function userFromProfile(provider: ProviderId, profile: Profile): User {
@@ -198,9 +176,7 @@ export async function signInWithProvider(provider: ProviderId): Promise<{ user: 
     }
 
     let accessToken = result.authentication?.accessToken;
-    let idToken = result.params.id_token;
     if (!accessToken && result.params.code) {
-      const secret = provider === 'naver' ? env('EXPO_PUBLIC_NAVER_CLIENT_SECRET') : '';
       const token = await AuthSession.exchangeCodeAsync(
         {
           clientId,
@@ -208,21 +184,21 @@ export async function signInWithProvider(provider: ProviderId): Promise<{ user: 
           redirectUri: redirect,
           extraParams: {
             code_verifier: request.codeVerifier ?? '',
-            ...(secret ? { client_secret: secret } : {}),
           },
         },
         DISCOVERY[provider],
       );
       accessToken = token.accessToken;
-      idToken = token.idToken ?? idToken;
     }
-    if (!accessToken && !idToken) {
+    if (!accessToken) {
       return { error: '토큰을 받지 못했습니다. 리다이렉트 URI와 키 종류를 확인해 주세요.' };
     }
-    const profile = await profileFromToken(provider, accessToken ?? '', idToken);
+    const profile = await profileFromToken(provider, accessToken);
+    if (!profile) {
+      return { error: '프로필을 확인하지 못했습니다. 네이버는 시크릿을 서버에서 교환해야 합니다.' };
+    }
     return { user: userFromProfile(provider, profile) };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '알 수 없는 오류';
-    return { error: `로그인에 실패했습니다. ${message}` };
+  } catch {
+    return { error: '로그인에 실패했습니다. 리다이렉트 URI와 키 종류를 확인해 주세요.' };
   }
 }

@@ -70,6 +70,28 @@ export async function persistMedia(sourceUri: string, id: string): Promise<strin
   }
 }
 
+export async function deleteMedia(uri: string): Promise<void> {
+  if (uri.startsWith('idb:')) {
+    const id = uri.slice(4);
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    return;
+  }
+  if (Platform.OS === 'web' || !uri.includes('/media/')) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Already gone.
+  }
+}
+
 export async function resolveMedia(uri: string): Promise<string> {
   if (!uri.startsWith('idb:')) return uri;
   return (await idbGet(uri.slice(4))) ?? '';
