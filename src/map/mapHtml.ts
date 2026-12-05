@@ -2,14 +2,13 @@ import { FOG_EDGE_M } from '../domain/constants';
 
 /**
  * One HTML document drives both Expo Web (iframe) and native (WebView).
- * Both maps are the same OpenStreetMap tiles. The top copy is fully desaturated
- * and masked to visited ground. An in pin erases that mask so the color tiles show.
+ * Same OpenStreetMap tiles three ways: a blurred dark copy for unvisited ground,
+ * a sharp gray copy on visited ground, and the color tiles inside an in pin.
  * shortcut: public OSM tiles, switch to a keyed provider if traffic grows.
  */
 export function buildMapHtml(): string {
   const config = JSON.stringify({
     fogEdgeM: FOG_EDGE_M,
-    fog: '#09090B',
     tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   });
 
@@ -21,22 +20,29 @@ export function buildMapHtml(): string {
   <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet" />
   <style>
     html, body, #stack { margin: 0; height: 100%; background: #09090B; overflow: hidden; }
-    #map-color, #gray-wrap, #map-gray, #fog, #pins, #boot { position: absolute; inset: 0; }
+    #map-color, #dim-wrap, #map-dim, #gray-wrap, #map-gray, #pins, #boot { position: absolute; inset: 0; }
     #map-color { z-index: 0; }
-    #gray-wrap {
-      z-index: 1;
+    #dim-wrap, #gray-wrap {
       pointer-events: none;
       -webkit-mask-mode: alpha;
       mask-mode: alpha;
-      -webkit-mask-image: linear-gradient(transparent, transparent);
-      mask-image: linear-gradient(transparent, transparent);
       -webkit-mask-size: 100% 100%;
       mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat;
       mask-repeat: no-repeat;
     }
-    #map-gray { width: 100%; height: 100%; }
-    #fog { z-index: 2; pointer-events: none; }
+    #dim-wrap {
+      z-index: 1;
+      filter: brightness(0.2) blur(2.4px);
+      -webkit-mask-image: linear-gradient(#000, #000);
+      mask-image: linear-gradient(#000, #000);
+    }
+    #gray-wrap {
+      z-index: 2;
+      -webkit-mask-image: linear-gradient(transparent, transparent);
+      mask-image: linear-gradient(transparent, transparent);
+    }
+    #map-dim, #map-gray { width: 100%; height: 100%; }
     #pins { z-index: 3; pointer-events: none; }
     #boot {
       z-index: 4;
@@ -94,8 +100,8 @@ export function buildMapHtml(): string {
 <body>
   <div id="stack">
     <div id="map-color"></div>
+    <div id="dim-wrap"><div id="map-dim"></div></div>
     <div id="gray-wrap"><div id="map-gray"></div></div>
-    <canvas id="fog"></canvas>
     <div id="pins"></div>
     <div id="puck"></div>
     <div id="boot">지도를 준비하는 중</div>
@@ -128,6 +134,7 @@ export function buildMapHtml(): string {
     const state = { visited: [], halos: [], pins: [], user: null };
     const pinNodes = new Map();
     let colorMap = null;
+    let dimMap = null;
     let grayMap = null;
     let booted = false;
     let queued = null;
@@ -135,6 +142,7 @@ export function buildMapHtml(): string {
     let gesture = false;
     let centered = false;
     const maskCanvas = document.createElement('canvas');
+    const dimCanvas = document.createElement('canvas');
 
     function emit(payload) {
       const data = JSON.stringify(payload);
@@ -152,12 +160,14 @@ export function buildMapHtml(): string {
 
     function syncGray() {
       const center = colorMap.getCenter();
-      grayMap.jumpTo({
+      const camera = {
         center: [center.lng, center.lat],
         zoom: colorMap.getZoom(),
         bearing: colorMap.getBearing(),
         pitch: colorMap.getPitch(),
-      });
+      };
+      dimMap.jumpTo(camera);
+      grayMap.jumpTo(camera);
     }
 
     function requestPaint() {
@@ -174,8 +184,7 @@ export function buildMapHtml(): string {
       syncGray();
       const width = colorMap.getContainer().clientWidth;
       const height = colorMap.getContainer().clientHeight;
-      paintFog(width, height);
-      paintGrayMask(width, height);
+      paintMasks(width, height);
       placePins();
       placePuck();
     }
@@ -194,31 +203,23 @@ export function buildMapHtml(): string {
       return circles;
     }
 
-    function paintFog(width, height) {
-      const canvas = document.getElementById('fog');
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
+    function prep(canvas, width, height) {
+      const scale = 0.5;
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
       const ctx = canvas.getContext('2d');
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = CONFIG.fog;
-      ctx.fillRect(0, 0, width, height);
-      ctx.globalCompositeOperation = 'destination-out';
-      for (const circle of revealCircles()) {
-        punch(ctx, circle.latitude, circle.longitude, circle.radiusM, CONFIG.fogEdgeM);
-      }
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      return ctx;
     }
 
-    function punch(ctx, latitude, longitude, radiusM, edgeM) {
+    function disk(ctx, latitude, longitude, radiusM, edgeM, color) {
       const point = colorMap.project([longitude, latitude]);
       const radius = metersToPixels(latitude, radiusM);
       if (radius < 1) return;
       const inner = Math.max(0, radius - metersToPixels(latitude, edgeM));
       const gradient = ctx.createRadialGradient(point.x, point.y, inner, point.x, point.y, radius);
-      gradient.addColorStop(0, 'rgba(0,0,0,1)');
+      gradient.addColorStop(0, color);
       gradient.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gradient;
       ctx.beginPath();
@@ -226,27 +227,7 @@ export function buildMapHtml(): string {
       ctx.fill();
     }
 
-    function paintGrayMask(width, height) {
-      const scale = 0.5;
-      maskCanvas.width = Math.max(1, Math.round(width * scale));
-      maskCanvas.height = Math.max(1, Math.round(height * scale));
-      const ctx = maskCanvas.getContext('2d');
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.clearRect(0, 0, width, height);
-      for (const circle of revealCircles()) {
-        const point = colorMap.project([circle.longitude, circle.latitude]);
-        const radius = metersToPixels(circle.latitude, circle.radiusM);
-        if (radius < 1) continue;
-        const inner = Math.max(0, radius - metersToPixels(circle.latitude, CONFIG.fogEdgeM));
-        const gradient = ctx.createRadialGradient(point.x, point.y, inner, point.x, point.y, radius);
-        gradient.addColorStop(0, 'rgba(255,255,255,1)');
-        gradient.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    function punchHalos(ctx) {
       ctx.globalCompositeOperation = 'destination-out';
       for (const halo of state.halos) {
         const point = colorMap.project([halo.longitude, halo.latitude]);
@@ -261,10 +242,30 @@ export function buildMapHtml(): string {
         ctx.arc(point.x, point.y, outer, 0, Math.PI * 2);
         ctx.fill();
       }
-      const wrap = document.getElementById('gray-wrap');
-      const url = maskCanvas.toDataURL('image/png');
-      wrap.style.webkitMaskImage = 'url(' + url + ')';
-      wrap.style.maskImage = 'url(' + url + ')';
+    }
+
+    function applyMask(id, canvas) {
+      const url = 'url(' + canvas.toDataURL('image/png') + ')';
+      const wrap = document.getElementById(id);
+      wrap.style.webkitMaskImage = url;
+      wrap.style.maskImage = url;
+    }
+
+    function paintMasks(width, height) {
+      const sharp = prep(maskCanvas, width, height);
+      sharp.globalCompositeOperation = 'source-over';
+      for (const circle of revealCircles()) {
+        disk(sharp, circle.latitude, circle.longitude, circle.radiusM, CONFIG.fogEdgeM, 'rgba(255,255,255,1)');
+      }
+      punchHalos(sharp);
+      applyMask('gray-wrap', maskCanvas);
+
+      const dim = prep(dimCanvas, width, height);
+      dim.globalCompositeOperation = 'source-over';
+      dim.fillStyle = '#fff';
+      dim.fillRect(0, 0, width, height);
+      punchHalos(dim);
+      applyMask('dim-wrap', dimCanvas);
     }
 
     function placePins() {
@@ -378,15 +379,19 @@ export function buildMapHtml(): string {
         dragRotate: false,
         pitchWithRotate: false,
       });
-      grayMap = new maplibregl.Map({
-        container: 'map-gray',
-        style: rasterStyle(-1),
-        center: [127.0558, 37.5447],
-        zoom: 16.6,
-        fadeDuration: 0,
-        interactive: false,
-        attributionControl: false,
-      });
+      function mutedMap(container) {
+        return new maplibregl.Map({
+          container: container,
+          style: rasterStyle(-1),
+          center: [127.0558, 37.5447],
+          zoom: 16.6,
+          fadeDuration: 0,
+          interactive: false,
+          attributionControl: false,
+        });
+      }
+      dimMap = mutedMap('map-dim');
+      grayMap = mutedMap('map-gray');
       colorMap.touchZoomRotate.disableRotation();
       colorMap.on('movestart', (event) => {
         if (event.originalEvent) gesture = true;
@@ -404,7 +409,7 @@ export function buildMapHtml(): string {
       let readyCount = 0;
       const mark = () => {
         readyCount += 1;
-        if (readyCount < 2 || booted) return;
+        if (readyCount < 3 || booted) return;
         booted = true;
         document.getElementById('boot').remove();
         emit({ type: 'ready' });
@@ -412,9 +417,11 @@ export function buildMapHtml(): string {
         requestPaint();
       };
       colorMap.on('load', mark);
+      dimMap.on('load', mark);
       grayMap.on('load', mark);
       window.addEventListener('resize', () => {
         colorMap.resize();
+        dimMap.resize();
         grayMap.resize();
         requestPaint();
       });
