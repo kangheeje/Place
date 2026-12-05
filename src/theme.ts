@@ -1,0 +1,15 @@
+export const theme = {
+  bg: '#0E0E10',
+  bgElevated: '#17171A',
+  bgSheet: '#141416',
+  line: '#2C2C31',
+  text: '#F4F4F5',
+  textMuted: '#A1A1AA',
+  textDim: '#71717A',
+  red: '#E10600',
+  redPressed: '#B10500',
+  white: '#FFFFFF',
+  black: '#0A0A0A',
+  fog: '#09090B',
+  radius: 20,
+} as const;

@@ -1,0 +1,157 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { persistMedia } from '../data/mediaStore';
+import { repository } from '../data/repository';
+import { createId } from '../domain/geo';
+import { emptyMemory, importGeotaggedPhotos, recordTrackSegment, recordVisit, type IncomingPhoto } from '../domain/memory';
+import type { LocationMode, MemoryState, PinFilter, Rating, User, UserSettings, VisitSource } from '../domain/types';
+import type { LatLng } from '../domain/types';
+import { stopBackgroundTracking } from '../location/trackTask';
+
+type SaveInput = {
+  latitude: number;
+  longitude: number;
+  source: Extract<VisitSource, 'camera' | 'pin'>;
+  rating: Rating;
+  textMemo: string;
+  voiceMemoUri: string | null;
+  photoUri: string | null;
+};
+
+type AppStateValue = {
+  ready: boolean;
+  user: User | null;
+  settings: UserSettings | null;
+  memory: MemoryState;
+  login: (user: User) => Promise<void>;
+  logout: () => Promise<void>;
+  completeOnboarding: () => Promise<void>;
+  importPhotos: (photos: IncomingPhoto[]) => Promise<{ addedPhotos: number; addedPlaces: number }>;
+  saveVisit: (input: SaveInput) => Promise<void>;
+  recordMovement: (from: LatLng, to: LatLng) => Promise<void>;
+  setLocationMode: (mode: LocationMode) => Promise<void>;
+  setFilter: (filter: PinFilter) => Promise<void>;
+  clearMemory: () => Promise<void>;
+};
+
+const AppStateContext = createContext<AppStateValue | null>(null);
+
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [memory, setMemory] = useState<MemoryState>(emptyMemory());
+
+  useEffect(() => {
+    let alive = true;
+    const apply = () => {
+      if (!alive) return;
+      const id = repository.sessionUserId;
+      setUser(id ? repository.userById(id) : null);
+      setSettings(id ? repository.settingsFor(id) : null);
+      setMemory(id ? repository.memoryFor(id) : emptyMemory());
+      setReady(true);
+    };
+    const unsubscribe = repository.subscribe(apply);
+    void repository.init().then(apply);
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const value = useMemo<AppStateValue>(() => {
+    return {
+      ready,
+      user,
+      settings,
+      memory,
+      async login(next) {
+        await repository.login(next);
+      },
+      async logout() {
+        await stopBackgroundTracking();
+        await repository.logout();
+      },
+      async completeOnboarding() {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        await repository.updateSettings({ ...repository.settingsFor(id), onboardingComplete: true });
+      },
+      async importPhotos(photos) {
+        const id = repository.sessionUserId;
+        if (!id) return { addedPhotos: 0, addedPlaces: 0 };
+        const stored: IncomingPhoto[] = [];
+        for (const photo of photos) {
+          const keepOriginal = photo.uri.startsWith('ph://') || photo.uri.startsWith('content://') || photo.uri.startsWith('data:image/svg');
+          const uri = keepOriginal ? photo.uri : await persistMedia(photo.uri, createId('media'));
+          stored.push({ ...photo, uri });
+        }
+        const result = importGeotaggedPhotos(repository.memoryFor(id), {
+          userId: id,
+          photos: stored,
+          now: new Date().toISOString(),
+        });
+        await repository.replaceMemory(id, result.state);
+        return { addedPhotos: result.addedPhotos, addedPlaces: result.addedPlaces };
+      },
+      async saveVisit(input) {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        const now = new Date().toISOString();
+        const photoUri = input.photoUri ? await persistMedia(input.photoUri, createId('media')) : null;
+        const voiceMemoUri = input.voiceMemoUri ? await persistMedia(input.voiceMemoUri, createId('media')) : null;
+        const next = recordVisit(repository.memoryFor(id), {
+          userId: id,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          source: input.source,
+          explicitRating: input.rating,
+          textMemo: input.textMemo,
+          voiceMemoUri,
+          photo: photoUri ? { uri: photoUri, takenAt: now, fromLibrary: false } : null,
+          visitedAt: now,
+          now,
+        });
+        await repository.replaceMemory(id, next);
+      },
+      async recordMovement(from, to) {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        const mode = repository.settingsFor(id).locationMode;
+        const current = repository.memoryFor(id);
+        const next = recordTrackSegment(current, {
+          userId: id,
+          from,
+          to,
+          mode,
+          recordedAt: new Date().toISOString(),
+        });
+        if (next.trackPoints.length === current.trackPoints.length) return;
+        await repository.replaceMemory(id, next);
+      },
+      async setLocationMode(mode) {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        await repository.updateSettings({ ...repository.settingsFor(id), locationMode: mode });
+      },
+      async setFilter(filter) {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        await repository.updateSettings({ ...repository.settingsFor(id), pinFilter: filter });
+      },
+      async clearMemory() {
+        const id = repository.sessionUserId;
+        if (!id) return;
+        await repository.clearUserMemory(id);
+      },
+    };
+  }, [ready, user, settings, memory]);
+
+  return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
+}
+
+export function useAppState(): AppStateValue {
+  const value = useContext(AppStateContext);
+  if (!value) throw new Error('AppStateProvider가 없습니다.');
+  return value;
+}
