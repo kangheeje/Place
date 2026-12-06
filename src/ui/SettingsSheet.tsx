@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { THEME_LIST, type ThemeId, type ThemeTokens } from '../domain/themes';
+import { THEME_LIST, accentChoices, type ThemeId, type ThemeTokens } from '../domain/themes';
 import type { LocationMode, User } from '../domain/types';
 import { useTheme } from './useTheme';
 
@@ -10,7 +10,9 @@ type Props = {
   background: 'unknown' | 'granted' | 'denied';
   onMode: (mode: LocationMode) => void;
   themeId: ThemeId;
+  accent: string | null;
   onTheme: (id: ThemeId) => void;
+  onAccent: (accent: string | null) => void;
   onSamples: () => void;
   onClear: () => void;
   onLogout: () => void;
@@ -58,6 +60,34 @@ export function SettingsSheet(props: Props) {
           );
         })}
       </View>
+
+      <Text style={styles.section}>포인트 컬러 직접 고르기</Text>
+      <Text style={styles.private}>고른 색이 핀과 버튼을 바꿉니다. 배경은 위 테마를 그대로 둡니다.</Text>
+      {accentChoices(theme.bg).map((family) => (
+        <View key={family.id} style={styles.family}>
+          <Text style={styles.familyName}>{family.name}</Text>
+          <View style={styles.grid}>
+            {family.colors.map((color) => {
+              const selected = props.accent === color;
+              return (
+                <Pressable
+                  key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${family.name} ${color}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => props.onAccent(selected ? null : color)}
+                  style={[styles.dot, { backgroundColor: color }, selected && styles.dotOn]}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+      {props.accent ? (
+        <Pressable accessibilityRole="button" onPress={() => props.onAccent(null)} style={styles.row}>
+          <Text style={styles.rowLabel}>프리셋 색으로</Text>
+        </Pressable>
+      ) : null}
 
       <Text style={styles.section}>위치와 안개</Text>
       <Mode
@@ -119,7 +149,7 @@ function providerLabel(provider: string): string {
 
 function makeStyles(theme: ThemeTokens) {
   return StyleSheet.create({
-  scroll: { maxHeight: 560, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  scroll: { maxHeight: 680, width: '100%', maxWidth: 520, alignSelf: 'center' },
   sheet: {
     backgroundColor: theme.bgSheet,
     borderTopLeftRadius: 24,
@@ -164,6 +194,11 @@ function makeStyles(theme: ThemeTokens) {
   swatches: { flexDirection: 'row', gap: 6 },
   swatch: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: theme.line },
   cardName: { color: theme.text, fontSize: 15, fontWeight: '600' },
+  family: { gap: 8 },
+  familyName: { color: theme.textMuted, fontSize: 12, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dot: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: theme.line },
+  dotOn: { borderColor: theme.text, borderWidth: 3 },
   modeTitle: { color: theme.text, fontSize: 16, fontWeight: '700' },
   modeBody: { color: theme.textMuted, fontSize: 13, lineHeight: 19 },
   row: { minHeight: 44, justifyContent: 'center' },

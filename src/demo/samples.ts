@@ -23,7 +23,7 @@ const SAMPLES: Sample[] = [
 function photoUri(sample: Sample): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000">
     <rect width="100%" height="100%" fill="${sample.color}"/>
-    <circle cx="400" cy="430" r="64" fill="#3F4A2C"/>
+    <circle cx="400" cy="430" r="64" fill="#09555B"/>
     <text x="400" y="620" text-anchor="middle" fill="#F4F4F5" font-size="40" font-family="sans-serif">${sample.label}</text>
     <text x="400" y="678" text-anchor="middle" fill="#A1A1AA" font-size="22" font-family="sans-serif">가져온 기억 · inPlace</text>
   </svg>`;

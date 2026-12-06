@@ -392,7 +392,9 @@ export function MapScreen() {
                 mode={settings.locationMode}
                 background={location.background}
                 themeId={theme.id}
+                accent={app.accent}
                 onTheme={(id) => void app.setTheme(id)}
+                onAccent={(hex) => void app.setAccent(hex)}
                 onMode={(mode) => void app.setLocationMode(mode)}
                 onSamples={() => {
                   void app.importPhotos(sampleMemories()).then((result) => {

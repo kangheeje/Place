@@ -74,7 +74,7 @@ export function buildMapHtml(): string {
       border-radius: 50% 50% 50% 0;
       transform: rotate(-45deg);
     }
-    :root { --accent: #3F4A2C; }
+    :root { --accent: #09555B; }
     .pin-in .head { background: var(--accent); box-shadow: 0 0 0 2px #F4F4F5; }
     .pin-out .head { background: #1A1A1A; box-shadow: 0 0 0 2px #F4F4F5; }
     #puck {
@@ -84,7 +84,7 @@ export function buildMapHtml(): string {
       border-radius: 50%;
       background: #fff;
       border: 3px solid var(--accent);
-      box-shadow: 0 0 0 7px rgba(63, 74, 44, 0.22);
+      box-shadow: 0 0 0 7px rgba(9, 85, 91, 0.22);
       transform: translate(-50%, -50%);
       pointer-events: none;
       display: none;

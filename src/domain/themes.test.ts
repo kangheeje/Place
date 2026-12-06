@@ -1,28 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_THEME_ID, THEME_LIST, TOKEN_KEYS, themeById, themeIdFromUnknown, withStoredTheme } from './themes';
+import {
+  ACCENT_FAMILIES,
+  DEFAULT_THEME_ID,
+  THEME_LIST,
+  TOKEN_KEYS,
+  accentChoices,
+  accentFromUnknown,
+  contrast,
+  onAccentFor,
+  resolveTheme,
+  themeById,
+  themeIdFromUnknown,
+  withStoredTheme,
+} from './themes';
 
-function luminance(hex: string): number {
-  const n = hex.slice(1);
-  const channels = [0, 2, 4].map((index) => {
-    const channel = parseInt(n.slice(index, index + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
-}
-
-function contrast(a: string, b: string): number {
-  const left = luminance(a);
-  const right = luminance(b);
-  const [hi, lo] = left > right ? [left, right] : [right, left];
-  return (hi + 0.05) / (lo + 0.05);
-}
+const RETIRED = ['olive-cream', 'olive-burgundy', 'navy-sand', 'sage-terracotta', 'charcoal'];
 
 describe('테마', () => {
   it('모든 테마가 같은 토큰을 가집니다', () => {
+    expect(THEME_LIST).toHaveLength(6);
     for (const theme of THEME_LIST) {
-      for (const key of TOKEN_KEYS) {
-        expect(theme[key].length).toBeGreaterThan(0);
-      }
+      for (const key of TOKEN_KEYS) expect(theme[key].length).toBeGreaterThan(0);
       expect(theme.pinIn).toBe(theme.accent);
       expect(theme.pinOut).toBe('#1A1A1A');
     }
@@ -42,14 +40,37 @@ describe('테마', () => {
     }
   });
 
-  it('저장한 테마 id는 그대로 돌아오고, 없는 값은 올리브 크림입니다', () => {
-    const snapshot = JSON.parse(JSON.stringify({ version: 1, ...withStoredTheme({}, 'navy-sand') })) as { themeId?: string };
-    expect(themeIdFromUnknown(snapshot.themeId)).toBe('navy-sand');
-    expect(themeById(snapshot.themeId).name).toBe('네이비 + 샌드');
+  it('지운 테마 id는 라군으로 돌아가고, 고른 포인트 색은 남습니다', () => {
+    for (const id of RETIRED) expect(themeIdFromUnknown(id)).toBe(DEFAULT_THEME_ID);
+    expect(themeById('olive-cream').id).toBe('lagoon');
+    expect(themeIdFromUnknown('nope')).toBe('lagoon');
 
-    const older = JSON.parse('{"version":1}') as { themeId?: string };
-    expect(themeIdFromUnknown(older.themeId)).toBe(DEFAULT_THEME_ID);
-    expect(themeIdFromUnknown('nope')).toBe(DEFAULT_THEME_ID);
-    expect(themeById(null).id).toBe('olive-cream');
+    const snapshot = JSON.parse(JSON.stringify({ version: 1, ...withStoredTheme({}, 'cobalt', '#12317C') })) as {
+      themeId?: string;
+      accent?: string;
+    };
+    expect(themeIdFromUnknown(snapshot.themeId)).toBe('cobalt');
+    expect(accentFromUnknown(snapshot.accent)).toBe('#12317C');
+    expect(accentFromUnknown('#e10600')).toBeNull();
+    expect(accentFromUnknown('#FAD7B7')).toBeNull();
+  });
+
+  it('포인트 색은 프리셋 표면 위에 AA이고, 표면은 프리셋을 따릅니다', () => {
+    expect(ACCENT_FAMILIES.some((family) => family.name === '빨강')).toBe(false);
+    for (const theme of THEME_LIST) {
+      const choices = accentChoices(theme.bg);
+      expect(choices.length).toBeGreaterThan(0);
+      for (const family of choices) {
+        for (const color of family.colors) {
+          expect(contrast(color, theme.bg)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(onAccentFor(color), color)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+    const custom = resolveTheme('lagoon', '#12317C');
+    expect(custom.bg).toBe(THEME_LIST[0]?.bg);
+    expect(custom.accent).toBe('#12317C');
+    expect(custom.pinIn).toBe('#12317C');
+    expect(resolveTheme('olive-burgundy', '#FAD7B7').accent).toBe('#09555B');
   });
 });

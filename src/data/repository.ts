@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { emptyMemory } from '../domain/memory';
-import { DEFAULT_THEME_ID, themeIdFromUnknown, type ThemeId } from '../domain/themes';
+import { DEFAULT_THEME_ID, accentFromUnknown, themeIdFromUnknown, type ThemeId } from '../domain/themes';
 import type { MemoryState, Place, Photo, TrackPoint, User, UserSettings, Visit } from '../domain/types';
 
 const STORAGE_KEY = 'inplace.db.v1';
@@ -8,6 +8,7 @@ const STORAGE_KEY = 'inplace.db.v1';
 type Database = {
   version: 1;
   themeId: ThemeId;
+  accent: string | null;
   sessionUserId: string | null;
   users: User[];
   places: Place[];
@@ -21,6 +22,7 @@ function emptyDatabase(): Database {
   return {
     version: 1,
     themeId: DEFAULT_THEME_ID,
+    accent: null,
     sessionUserId: null,
     users: [],
     places: [],
@@ -59,7 +61,13 @@ class Repository {
 
   hydrate(raw: unknown): void {
     const parsed = raw && typeof raw === 'object' ? (raw as Partial<Database>) : {};
-    this.db = { ...emptyDatabase(), ...parsed, version: 1, themeId: themeIdFromUnknown(parsed.themeId) };
+    this.db = {
+      ...emptyDatabase(),
+      ...parsed,
+      version: 1,
+      themeId: themeIdFromUnknown(parsed.themeId),
+      accent: accentFromUnknown(parsed.accent),
+    };
     this.ready = true;
   }
 
@@ -82,6 +90,15 @@ class Repository {
     await this.persist();
   }
 
+  async setAccent(accent: string | null): Promise<void> {
+    await this.init();
+    const next = accentFromUnknown(accent);
+    if (this.db.accent === next) return;
+    this.db.accent = next;
+    this.notify();
+    await this.persist();
+  }
+
   private async persist(): Promise<void> {
     const snapshot = JSON.stringify(this.db);
     this.chain = this.chain.then(() => AsyncStorage.setItem(STORAGE_KEY, snapshot));
@@ -95,6 +112,10 @@ class Repository {
 
   get themeId(): ThemeId {
     return this.db.themeId;
+  }
+
+  get accent(): string | null {
+    return this.db.accent;
   }
 
   get sessionUserId(): string | null {

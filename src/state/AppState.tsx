@@ -3,7 +3,7 @@ import { deleteMedia, persistMedia } from '../data/mediaStore';
 import { repository } from '../data/repository';
 import { createId } from '../domain/geo';
 import { emptyMemory, importGeotaggedPhotos, recordTrackSegment, recordVisit, type IncomingPhoto } from '../domain/memory';
-import { themeById, type ThemeId, type ThemeTokens } from '../domain/themes';
+import { resolveTheme, type ThemeId, type ThemeTokens } from '../domain/themes';
 import type { LocationMode, MemoryState, PinFilter, Rating, User, UserSettings, VisitSource } from '../domain/types';
 import type { LatLng } from '../domain/types';
 import { stopBackgroundTracking } from '../location/trackTask';
@@ -33,6 +33,8 @@ type AppStateValue = {
   setLocationMode: (mode: LocationMode) => Promise<void>;
   setFilter: (filter: PinFilter) => Promise<void>;
   setTheme: (id: ThemeId) => Promise<void>;
+  accent: string | null;
+  setAccent: (accent: string | null) => Promise<void>;
   clearMemory: () => Promise<void>;
 };
 
@@ -41,6 +43,7 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(repository.loaded);
   const [themeId, setThemeId] = useState(repository.themeId);
+  const [accent, setAccentState] = useState(repository.accent);
   const [user, setUser] = useState<User | null>(() => {
     const id = repository.sessionUserId;
     return id ? repository.userById(id) : null;
@@ -59,6 +62,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       if (!alive) return;
       setThemeId(repository.themeId);
+      setAccentState(repository.accent);
       const id = repository.sessionUserId;
       setUser(id ? repository.userById(id) : null);
       setSettings(id ? repository.settingsFor(id) : null);
@@ -76,7 +80,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppStateValue>(() => {
     return {
       ready,
-      theme: themeById(themeId),
+      theme: resolveTheme(themeId, accent),
+      accent,
       user,
       settings,
       memory,
@@ -152,6 +157,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       async setTheme(id) {
         await repository.setTheme(id);
       },
+      async setAccent(next) {
+        await repository.setAccent(next);
+      },
       async setFilter(filter) {
         const id = repository.sessionUserId;
         if (!id) return;
@@ -169,7 +177,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         for (const uri of uris) await deleteMedia(uri);
       },
     };
-  }, [ready, themeId, user, settings, memory]);
+  }, [ready, themeId, accent, user, settings, memory]);
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }

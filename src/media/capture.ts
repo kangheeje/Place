@@ -38,7 +38,7 @@ export async function pickLibraryPhoto(): Promise<string | null> {
 }
 
 /** Used when this browser has no camera. The photo still carries the current coordinates. */
-export function stampedPhoto(latitude: number, longitude: number, accent = '#3F4A2C'): string {
+export function stampedPhoto(latitude: number, longitude: number, accent = '#09555B'): string {
   if (typeof document === 'undefined') return '';
   const canvas = document.createElement('canvas');
   canvas.width = 900;
